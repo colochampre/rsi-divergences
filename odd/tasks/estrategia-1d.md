@@ -14,7 +14,7 @@ Branch: feat/estrategia-1d · Delivery: ask-on-risk · Test runner: none in repo
 
 - [x] T1 · S1 · inline · parametrize senales/simular, validators take `--chart 1d` and date-only exports · commit: 0cd0869
 - [x] T2 · S2 · inline · run validar_senales and validar_simulacion on the 1D exports · commit: 0cd0869
-- [x] T3 · S3 · inline · sweep script `analysis/barrido.py`, whole grid at 5m (see L7, L9) · commit: pending
+- [x] T3 · S3 · inline · sweep script `analysis/barrido.py`, whole grid at 5m (see L7, L9) · commit: a6a95a0
 - [ ] T4 · S4 · pending · corroborate finalists
 
 ## Log
