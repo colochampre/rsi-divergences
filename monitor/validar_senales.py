@@ -18,12 +18,17 @@ Uso:
     python monitor/validar_senales.py            # una muestra de 6 pares
     python monitor/validar_senales.py AAVE SFP   # pares puntuales
     python monitor/validar_senales.py --todos
+    python monitor/validar_senales.py --chart 1d # contra los exports diarios
 """
+import csv
 import datetime
 import glob
+import io
 import os
 import re
+import shutil
 import sys
+import tempfile
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
@@ -37,27 +42,72 @@ sys.path.insert(0, AQUI)
 from bme import candles, tradingview           # noqa: E402
 import senales                                  # noqa: E402
 
-EXPORTS = os.path.join(RAIZ, "backtest", "SL 5.0 - Trailing 3.0 Offset 0.6")
+#: Carpeta de exports por temporalidad del gráfico, todos con SL 5.0,
+#: activación 3.0 y offset 0.6.
+EXPORTS = {
+    "4h": os.path.join(RAIZ, "backtest", "SL 5.0 - Trailing 3.0 Offset 0.6"),
+    "1d": os.path.join(RAIZ, "backtest", "1D - SL 5.0 - Trailing 3.0 Offset 0.6"),
+}
 TF = "4h"
 OFFSET = 3                      # los exports vienen en UTC-3
 CALENTAMIENTO = 500             # velas previas a la primera operación, como max_bars_back
 
 
-def archivos():
+def chart_de_argv(argv):
+    """La temporalidad de `--chart`, 4h si no se pasa. Devuelve (chart, resto)."""
+    resto = list(argv)
+    chart = TF
+    if "--chart" in resto:
+        i = resto.index("--chart")
+        if i + 1 >= len(resto):
+            sys.exit("--chart necesita una temporalidad: %s" % ", ".join(sorted(EXPORTS)))
+        chart = resto[i + 1].lower()
+        del resto[i:i + 2]
+    if chart not in EXPORTS:
+        sys.exit("No hay exports para --chart %s. Opciones: %s" % (chart, ", ".join(sorted(EXPORTS))))
+    return chart, resto
+
+
+def leer(path):
+    """tradingview.read_trades(), también para los exports diarios.
+
+    En 1D TradingView exporta solo la fecha ("2020-11-19"), que es el día UTC
+    en que abre la vela de Binance: no hay huso que corregir. El parser de bme
+    espera fecha y hora, así que se completa con 00:00 en una copia temporal.
+    """
+    with io.open(path, encoding="utf-8-sig", newline="") as f:
+        filas = list(csv.reader(f))
+    col = filas[0].index("Date and time")
+    if not any(len(r) > col and len(r[col]) == 10 for r in filas[1:]):
+        return tradingview.read_trades(path, OFFSET)
+    for r in filas[1:]:
+        if len(r) > col and len(r[col]) == 10:
+            r[col] += " 00:00"
+    carpeta = tempfile.mkdtemp()
+    try:
+        copia = os.path.join(carpeta, "export.csv")
+        with io.open(copia, "w", encoding="utf-8", newline="") as f:
+            csv.writer(f).writerows(filas)
+        return tradingview.read_trades(copia, 0)
+    finally:
+        shutil.rmtree(carpeta, ignore_errors=True)
+
+
+def archivos(chart=TF):
     out = {}
-    for f in sorted(glob.glob(os.path.join(EXPORTS, "*.csv"))):
+    for f in sorted(glob.glob(os.path.join(EXPORTS[chart], "*.csv"))):
         m = re.search(r"v1\.3_([A-Z]+)_([A-Z0-9]+)\.P_", os.path.basename(f))
         if m and m.group(1) == "BINANCE":
             out[m.group(2)] = f
     return out
 
 
-def validar(sym, path, proveedor):
-    trades = tradingview.read_trades(path, OFFSET)
-    paso = datetime.timedelta(hours=4)
+def validar(sym, path, proveedor, chart=TF):
+    trades = leer(path)
+    paso = datetime.timedelta(seconds=candles.SECONDS[chart])
     desde = min(t.entry_time for t in trades) - paso * CALENTAMIENTO
     hasta = max(t.exit_time for t in trades) + paso * 2
-    serie = proveedor.series(sym, TF, desde, hasta)
+    serie = proveedor.series(sym, chart, desde, hasta)
     velas = serie.candles
     cuando = [datetime.datetime.fromtimestamp(c.time / 1000, datetime.timezone.utc) for c in velas]
 
@@ -90,9 +140,10 @@ def validar(sym, path, proveedor):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    todos = "--todos" in sys.argv
-    disponibles = archivos()
+    chart, argv = chart_de_argv(sys.argv[1:])
+    args = [a for a in argv if not a.startswith("--")]
+    todos = "--todos" in argv
+    disponibles = archivos(chart)
     if args:
         elegidos = [a if a.endswith("USDT") else a + "USDT" for a in args]
     elif todos:
@@ -108,7 +159,7 @@ def main():
         if sym not in disponibles:
             print("%-14s sin export" % sym)
             continue
-        r = validar(sym, disponibles[sym], proveedor)
+        r = validar(sym, disponibles[sym], proveedor, chart)
         for k in tot:
             tot[k] += r[k]
         print("%-14s %6d %9d %7.1f%% %10d %9d %8d %9d%s" % (

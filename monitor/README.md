@@ -149,7 +149,7 @@ correcto: el monitor avisa, la decisión es tuya.
 | `actualizar.py` | La corrida mensual: mide, guarda la historia y calcula los avisos |
 | `corroborar.py` | Mide desde exports de TradingView, en la escala del informe |
 | `validar_senales.py` | Contrasta las señales contra los exports de TradingView |
-| `validar_simulacion.py` | Contrasta las estadísticas punta a punta, a 4 horas |
+| `validar_simulacion.py` | Contrasta las estadísticas punta a punta, a la temporalidad del gráfico |
 | `plantilla.html` | La página "Los pares vigentes": avisos, armador de cartera, los 65 pares y cómo se eligieron. `render()` la llena con `estado.json` y las operaciones de `corroboradas.json` y la deja en `informe/monitor.html` |
 | `pares.txt` | El universo monitoreado, un símbolo por línea |
 | `estado.json` | Estadísticas por par, historia mensual, cartera y avisos |
@@ -194,3 +194,10 @@ python monitor/validar_simulacion.py
 
 Sin ese paso, el monitor sigue reportando números con toda confianza y ninguna
 base.
+
+Los dos validadores aceptan `--chart 1d` para contrastar contra los exports
+diarios de `backtest/1D - SL 5.0 - Trailing 3.0 Offset 0.6/`. Esos exports
+traen solo la fecha, que es el día UTC en que abre la vela de Binance, así que
+no se les corrige el huso. Medido el 2026-12-17 sobre 21 pares: el 98,9% de
+las entradas cubiertas, y un error medio de 16 pp en el total y de 0,21 en el
+`t` por par. Igual que en 4h, las operaciones que faltan bajan el `t`.
