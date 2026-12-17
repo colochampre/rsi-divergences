@@ -12,7 +12,9 @@ strategy(
      default_qty_value        = 1000,
      commission_type          = strategy.commission.percent,
      commission_value         = 0.05,
-     calc_on_every_tick       = false,
+     // true para que la línea del RSI se actualice en vivo dentro de la vela.
+     // Las señales siguen esperando el cierre: ver barClosed más abajo.
+     calc_on_every_tick       = true,
      calc_on_order_fills      = true,
      process_orders_on_close  = false, // = "Order execution delay: One tick"
      use_bar_magnifier        = false, // true con plan premium
@@ -94,8 +96,14 @@ if rsi < minRsi
 // ============================================================================
 // DIVERGENCE ENGINE
 // ============================================================================
-bearDiv = allowBear and (maxPrice[1] > maxPrice[2]) and (rsi[1] < maxRsi) and (rsi <= rsi[1]) and (not obosOnly or maxRsi >= ob)
-bullDiv = allowBull and (minPrice[1] < minPrice[2]) and (rsi[1] > minRsi) and (rsi >= rsi[1]) and (not obosOnly or minRsi <= osLevel)
+// Con calc_on_every_tick el script corre en cada tick de la vela en vivo.
+// Las divergencias sólo valen al cierre, como antes del cambio: así las
+// entradas, salidas, etiquetas y alertas no se disparan con una vela abierta.
+// En el histórico barstate.isrealtime es false, así que el backtest no cambia.
+barClosed = not barstate.isrealtime or barstate.isconfirmed
+
+bearDiv = barClosed and allowBear and (maxPrice[1] > maxPrice[2]) and (rsi[1] < maxRsi) and (rsi <= rsi[1]) and (not obosOnly or maxRsi >= ob)
+bullDiv = barClosed and allowBull and (minPrice[1] < minPrice[2]) and (rsi[1] > minRsi) and (rsi >= rsi[1]) and (not obosOnly or minRsi <= osLevel)
 
 // ============================================================================
 // SIGNAL GENERATION
