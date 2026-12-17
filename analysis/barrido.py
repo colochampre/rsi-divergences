@@ -28,7 +28,8 @@ las de 15m y 30m de la sonda se arman agregando esas, sin descargar nada.
 
 Uso:
     python analysis/barrido.py --sonda     # costo y efecto de 30m, 15m y 5m con la config actual
-    python analysis/barrido.py             # la grilla entera a 5m
+    python analysis/barrido.py             # la grilla 1 entera a 5m
+    python analysis/barrido.py --grilla 2  # la grilla 2, con control en los otros pares del monitor
 """
 import collections
 import datetime
@@ -61,14 +62,29 @@ CORTE = datetime.datetime(2025, 1, 1, tzinfo=datetime.timezone.utc)
 SALIDA = os.path.join(AQUI, "resultados")
 MUESTRA = ["AAVEUSDT", "SFPUSDT", "BATUSDT", "NEOUSDT", "STXUSDT", "DOGSUSDT"]
 
-#: Ejes de la grilla. El SL y la activación se estiran respecto de 4h porque
-#: la vela diaria recorre más; el RSI va del 8 de 4h al 14 por defecto.
-GRILLA = collections.OrderedDict([
-    ("rsi", [8, 10, 11, 12, 14]),
-    ("sl", [5.0, 7.5, 10.0, 12.5, 15.0]),
-    ("act", [3.0, 5.0, 7.0, 9.0, 11.0]),
-    ("off", [0.6, 1.0, 1.5, 2.0, 3.0]),
-])
+#: Ejes de cada grilla. Grilla 1: el SL y la activación se estiran respecto de
+#: 4h porque la vela diaria recorre más; el RSI va del 8 de 4h al 14 por
+#: defecto. Grilla 2: afina donde la 1 mostró la misma dirección en los dos
+#: tramos (RSI 10-14, activación cerca de 7, offset chico) y suma el offset de
+#: 1-1,5 que propuso el usuario. Como la dirección de la 2 salió de mirar el
+#: tramo de control de la 1, ese tramo ya no está limpio: sus finalistas se
+#: miden además en los pares del monitor que el barrido nunca vio.
+GRILLAS = {
+    "1": collections.OrderedDict([
+        ("rsi", [8, 10, 11, 12, 14]),
+        ("sl", [5.0, 7.5, 10.0, 12.5, 15.0]),
+        ("act", [3.0, 5.0, 7.0, 9.0, 11.0]),
+        ("off", [0.6, 1.0, 1.5, 2.0, 3.0]),
+    ]),
+    "2": collections.OrderedDict([
+        ("rsi", [14, 13, 12, 11, 10]),
+        ("sl", [5.0, 7.5, 10.0, 12.5, 15.0]),
+        ("act", [5.0, 6.0, 7.0, 8.0, 9.0]),
+        ("off", [0.4, 0.6, 0.8, 1.0, 1.2, 1.5]),
+    ]),
+}
+GRILLA = GRILLAS["1"]
+ARCHIVOS = {"1": "barrido-1d.json", "2": "barrido-1d-g2.json"}
 ACTUAL = dict(rsi=8, sl=5.0, act=3.0, off=0.6)
 FINALISTAS = 15
 
@@ -236,7 +252,33 @@ def sonda():
         print("%-12s %s" % (p.sym, "  ".join("%8.2f" % filas[tf][p.sym] for tf in lupas)))
 
 
-def barrido():
+def control_externo(elegidos, proveedor, excluir):
+    """Los finalistas en los pares del monitor que el barrido no usó, desde 2022."""
+    otros = [s for s in actualizar.universo() if s not in excluir]
+    ops = {clave(c): {} for c in elegidos}
+    inicio = time.time()
+    for k, sym in enumerate(otros, 1):
+        try:
+            par = Par(sym, proveedor, ["5m"])
+        except ValueError as e:
+            print("  %s" % e)
+            continue
+        for c in elegidos:
+            ops[clave(c)][sym] = par.operaciones(c, "5m")
+        del par
+        if k % 10 == 0:
+            print("  control externo %d/%d  %.0f s" % (k, len(otros), time.time() - inicio))
+    out = {}
+    for c in elegidos:
+        rets = [o.ret for v in ops[clave(c)].values() for o in v]
+        pares = [t_de([o.ret for o in v]) for v in ops[clave(c)].values() if len(v) > 1]
+        out[clave(c)] = dict(pares=len(pares), n=len(rets), t=round(t_de(rets), 3),
+                             media=round(statistics.mean(rets), 3) if rets else 0.0,
+                             positivos=sum(1 for t in pares if t > 0))
+    return out
+
+
+def barrido(nombre="1"):
     """La grilla entera a 5m, par por par para no tener 21 series en memoria."""
     os.makedirs(SALIDA, exist_ok=True)
     proveedor = candles.get_provider("binance")
@@ -259,13 +301,18 @@ def barrido():
     grilla = {clave(c): dict(c, **resumen(ops[clave(c)])) for c in lista}
     for c in lista:
         grilla[clave(c)]["meseta"] = round(min(grilla[clave(v)]["t"] for v in vecinas(c)), 3)
-    with open(os.path.join(SALIDA, "barrido-1d.json"), "w", encoding="utf-8") as f:
-        json.dump(grilla, f, indent=1)
-
     orden = sorted(lista, key=lambda c: -grilla[clave(c)]["meseta"])
     elegidos = orden[:FINALISTAS]
-    if ACTUAL not in elegidos:
+    if nombre == "1" and ACTUAL not in elegidos:
         elegidos.append(ACTUAL)
+    externo = {}
+    if nombre != "1":
+        externo = control_externo(elegidos, proveedor, set(simbolos))
+        for c in elegidos:
+            grilla[clave(c)]["externo"] = externo[clave(c)]
+    with open(os.path.join(SALIDA, ARCHIVOS[nombre]), "w", encoding="utf-8") as f:
+        json.dump(grilla, f, indent=1)
+
     print("\nmejores mesetas (elección 2022-2024 | control 2025+)")
     print("%-28s %7s | %6s %6s %7s | %6s %6s %7s" % (
         "combinación", "meseta", "n", "t", "media", "n", "t", "media"))
@@ -274,7 +321,21 @@ def barrido():
         print("%-28s %7.2f | %6d %6.2f %6.2f%% | %6d %6.2f %6.2f%%" % (
             clave(c), r["meseta"], r["n"], r["t"], r["media"],
             r["n_ctrl"], r["t_ctrl"], r["media_ctrl"]))
+    if externo:
+        print("\ncontrol externo: pares del monitor fuera de los %d, desde 2022" % len(simbolos))
+        print("%-28s %6s %6s %7s %10s" % ("combinación", "n", "t", "media", "pares t>0"))
+        for c in elegidos:
+            e = externo[clave(c)]
+            print("%-28s %6d %6.2f %6.2f%% %6d/%d" % (
+                clave(c), e["n"], e["t"], e["media"], e["positivos"], e["pares"]))
 
 
 if __name__ == "__main__":
-    sonda() if "--sonda" in sys.argv else barrido()
+    if "--sonda" in sys.argv:
+        sonda()
+    else:
+        nombre = sys.argv[sys.argv.index("--grilla") + 1] if "--grilla" in sys.argv else "1"
+        if nombre not in GRILLAS:
+            sys.exit("--grilla tiene que ser una de: %s" % ", ".join(sorted(GRILLAS)))
+        GRILLA = GRILLAS[nombre]
+        barrido(nombre)
