@@ -201,3 +201,10 @@ traen solo la fecha, que es el día UTC en que abre la vela de Binance, así que
 no se les corrige el huso. Medido el 2026-12-17 sobre 21 pares: el 98,9% de
 las entradas cubiertas, y un error medio de 16 pp en el total y de 0,21 en el
 `t` por par. Igual que en 4h, las operaciones que faltan bajan el `t`.
+
+`--chart 1h` contrasta contra `backtest/1h - SL 5.0 - Trailing 3.0 Offset 0.6/`,
+en UTC-3 como los de 4h. Medido el 2026-12-17 sobre 6 pares: el 97,0% de las
+entradas cubiertas, y un error medio de 50 pp en el total y de 0,40 en el `t`
+por par, siempre con la simulación por debajo. Una operación puede durar 60
+velas del gráfico con un piso de 240 horas: en 1h hay operaciones de hasta 179
+velas, que con 60 se descartaban por abiertas.

@@ -47,6 +47,7 @@ import senales                                  # noqa: E402
 EXPORTS = {
     "4h": os.path.join(RAIZ, "backtest", "SL 5.0 - Trailing 3.0 Offset 0.6"),
     "1d": os.path.join(RAIZ, "backtest", "1D - SL 5.0 - Trailing 3.0 Offset 0.6"),
+    "1h": os.path.join(RAIZ, "backtest", "1h - SL 5.0 - Trailing 3.0 Offset 0.6"),
 }
 TF = "4h"
 OFFSET = 3                      # los exports vienen en UTC-3
