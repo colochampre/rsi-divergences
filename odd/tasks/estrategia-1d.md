@@ -12,8 +12,8 @@ Branch: feat/estrategia-1d · Delivery: ask-on-risk · Test runner: none in repo
 
 ## Tasks
 
-- [x] T1 · S1 · inline · parametrize senales/simular, validators take `--chart 1d` and date-only exports · commit: see L5
-- [x] T2 · S2 · inline · run validar_senales and validar_simulacion on the 1D exports · commit: see L5
+- [x] T1 · S1 · inline · parametrize senales/simular, validators take `--chart 1d` and date-only exports · commit: 0cd0869
+- [x] T2 · S2 · inline · run validar_senales and validar_simulacion on the 1D exports · commit: 0cd0869
 - [ ] T3 · S3 · pending authorization · sweep script
 - [ ] T4 · S4 · pending · corroborate finalists
 
