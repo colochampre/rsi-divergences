@@ -1,4 +1,4 @@
-"""Barrido de parámetros de la estrategia en 1D: salidas y largo del RSI.
+"""Barrido de parámetros de la estrategia en 1D y 1h: salidas y largo del RSI.
 
 La config de 4h (SL 5, activación 3, offset 0.6, RSI 8) se ajustó para velas
 de 4 horas. En 1D el rango de cada vela es varias veces mayor, así que esos
@@ -30,6 +30,10 @@ Uso:
     python analysis/barrido.py --sonda     # costo y efecto de 30m, 15m y 5m con la config actual
     python analysis/barrido.py             # la grilla 1 entera a 5m
     python analysis/barrido.py --grilla 2  # la grilla 2, con control en los otros pares del monitor
+    python analysis/barrido.py --chart 1h  # la grilla de 1h; ver pares_de_eleccion()
+
+En 1h (sonda del 2026-12-17, mismos 6 pares) el replay a 5m tarda 1,85 s por
+combinación y el t agregado de la config actual cae de 2,34 a 30m a 0,25 a 5m.
 """
 import collections
 import datetime
@@ -57,7 +61,7 @@ import actualizar                                # noqa: E402
 import simular                                   # noqa: E402
 import validar_senales as vs                     # noqa: E402
 
-CHART = "1d"
+CHART = "1d"                     # se cambia con --chart
 CORTE = datetime.datetime(2025, 1, 1, tzinfo=datetime.timezone.utc)
 SALIDA = os.path.join(AQUI, "resultados")
 MUESTRA = ["AAVEUSDT", "SFPUSDT", "BATUSDT", "NEOUSDT", "STXUSDT", "DOGSUSDT"]
@@ -69,7 +73,7 @@ MUESTRA = ["AAVEUSDT", "SFPUSDT", "BATUSDT", "NEOUSDT", "STXUSDT", "DOGSUSDT"]
 #: 1-1,5 que propuso el usuario. Como la dirección de la 2 salió de mirar el
 #: tramo de control de la 1, ese tramo ya no está limpio: sus finalistas se
 #: miden además en los pares del monitor que el barrido nunca vio.
-GRILLAS = {
+GRILLAS_1D = {
     "1": collections.OrderedDict([
         ("rsi", [8, 10, 11, 12, 14]),
         ("sl", [5.0, 7.5, 10.0, 12.5, 15.0]),
@@ -83,8 +87,20 @@ GRILLAS = {
         ("off", [0.4, 0.6, 0.8, 1.0, 1.2, 1.5]),
     ]),
 }
-GRILLA = GRILLAS["1"]
-ARCHIVOS = {"1": "barrido-1d.json", "2": "barrido-1d-g2.json"}
+#: En 1h la vela recorre menos que en 4h, así que la grilla baja el SL, la
+#: activación y el offset alrededor de la config actual, y el RSI va de 6 a 14.
+GRILLAS_1H = {
+    "1": collections.OrderedDict([
+        ("rsi", [6, 8, 10, 12, 14]),
+        ("sl", [2.0, 3.0, 4.0, 5.0, 7.0]),
+        ("act", [1.0, 1.5, 2.0, 3.0, 4.0]),
+        ("off", [0.2, 0.3, 0.4, 0.6, 0.8]),
+    ]),
+}
+GRILLAS = {"1d": GRILLAS_1D, "1h": GRILLAS_1H}
+GRILLA = GRILLAS_1D["1"]
+ARCHIVOS = {"1d": {"1": "barrido-1d.json", "2": "barrido-1d-g2.json"},
+            "1h": {"1": "barrido-1h.json"}}
 ACTUAL = dict(rsi=8, sl=5.0, act=3.0, off=0.6)
 FINALISTAS = 15
 
@@ -236,7 +252,7 @@ def cargar(pares, lupas):
 def sonda():
     """¿Cuánto cuesta y cuánto cambia mirar a 30m, 15m y 5m?"""
     lupas = ["30m", "15m", "5m"]
-    print("config actual en 1D, %d pares, desde %s\n" % (len(MUESTRA), actualizar.MEDIR_DESDE.date()))
+    print("config actual en %s, %d pares, desde %s\n" % (CHART, len(MUESTRA), actualizar.MEDIR_DESDE.date()))
     pares = cargar(MUESTRA, lupas)
     filas = {}
     for tf in lupas:
@@ -278,14 +294,30 @@ def control_externo(elegidos, proveedor, excluir):
     return out
 
 
+def pares_de_eleccion():
+    """Los pares con los que se elige, y los que quedan fuera del control externo.
+
+    En 1D se eligió con los pares de los exports. En 1h los exports los eligió
+    el usuario entre los que subían sin ruido, así que no sirven ni para elegir
+    ni para controlar: quedan fuera, y el resto del monitor se reparte en orden
+    alfabético alternado, uno para elegir y el siguiente para el control.
+    """
+    exports = set(vs.archivos(CHART))
+    if CHART == "1d":
+        return sorted(exports), exports
+    resto = sorted(s for s in actualizar.universo() if s not in exports)
+    eleccion = resto[0::2]
+    return eleccion, exports | set(eleccion)
+
+
 def barrido(nombre="1"):
     """La grilla entera a 5m, par por par para no tener 21 series en memoria."""
     os.makedirs(SALIDA, exist_ok=True)
     proveedor = candles.get_provider("binance")
     lista = list(combos())
     ops = {clave(c): {} for c in lista}
-    simbolos = sorted(vs.archivos(CHART))
-    print("%d pares | grilla de %d combinaciones a 5m" % (len(simbolos), len(lista)))
+    simbolos, excluir = pares_de_eleccion()
+    print("%s | %d pares | grilla de %d combinaciones a 5m" % (CHART, len(simbolos), len(lista)))
     inicio = time.time()
     for k, sym in enumerate(simbolos, 1):
         try:
@@ -306,11 +338,11 @@ def barrido(nombre="1"):
     if nombre == "1" and ACTUAL not in elegidos:
         elegidos.append(ACTUAL)
     externo = {}
-    if nombre != "1":
-        externo = control_externo(elegidos, proveedor, set(simbolos))
+    if nombre != "1" or CHART != "1d":
+        externo = control_externo(elegidos, proveedor, excluir)
         for c in elegidos:
             grilla[clave(c)]["externo"] = externo[clave(c)]
-    with open(os.path.join(SALIDA, ARCHIVOS[nombre]), "w", encoding="utf-8") as f:
+    with open(os.path.join(SALIDA, ARCHIVOS[CHART][nombre]), "w", encoding="utf-8") as f:
         json.dump(grilla, f, indent=1)
 
     print("\nmejores mesetas (elección 2022-2024 | control 2025+)")
@@ -322,7 +354,8 @@ def barrido(nombre="1"):
             clave(c), r["meseta"], r["n"], r["t"], r["media"],
             r["n_ctrl"], r["t_ctrl"], r["media_ctrl"]))
     if externo:
-        print("\ncontrol externo: pares del monitor fuera de los %d, desde 2022" % len(simbolos))
+        print("\ncontrol externo: %d pares del monitor que no se usaron, desde 2022"
+              % len([s for s in actualizar.universo() if s not in excluir]))
         print("%-28s %6s %6s %7s %10s" % ("combinación", "n", "t", "media", "pares t>0"))
         for c in elegidos:
             e = externo[clave(c)]
@@ -331,11 +364,15 @@ def barrido(nombre="1"):
 
 
 if __name__ == "__main__":
+    if "--chart" in sys.argv:
+        CHART = sys.argv[sys.argv.index("--chart") + 1].lower()
     if "--sonda" in sys.argv:
         sonda()
     else:
         nombre = sys.argv[sys.argv.index("--grilla") + 1] if "--grilla" in sys.argv else "1"
-        if nombre not in GRILLAS:
-            sys.exit("--grilla tiene que ser una de: %s" % ", ".join(sorted(GRILLAS)))
-        GRILLA = GRILLAS[nombre]
+        if CHART not in GRILLAS:
+            sys.exit("--chart tiene que ser una de: %s" % ", ".join(sorted(GRILLAS)))
+        if nombre not in GRILLAS[CHART]:
+            sys.exit("--grilla tiene que ser una de: %s" % ", ".join(sorted(GRILLAS[CHART])))
+        GRILLA = GRILLAS[CHART][nombre]
         barrido(nombre)

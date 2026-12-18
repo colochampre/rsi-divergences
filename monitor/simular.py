@@ -41,6 +41,7 @@ CHART_TF = "4h"
 FINE_TF = "5m"
 COMISION = 0.1                  # 0.05% por lado
 HORIZONTE_VELAS = 60            # velas del gráfico que puede durar una operación
+HORIZONTE_MINIMO = datetime.timedelta(hours=240)
 CALENTAMIENTO = 500             # velas del gráfico antes del primer resultado utilizable
 MAX_CADENA = 50                 # tope de reentradas encadenadas dentro de una vela
 
@@ -51,11 +52,12 @@ SL, ACTIVACION, OFFSET = 5.0, 3.0, 0.6
 def horizonte(chart_tf=CHART_TF):
     """Cuánto puede durar una operación antes de descartarla por abierta.
 
-    Se mide en velas del gráfico para que escale con la temporalidad: en 4h
-    son 240 horas, el valor de siempre; en 1D, 60 días. La operación más larga
-    de los exports 1D con la config de 4h dura 16 velas.
+    Se mide en velas del gráfico para que escale con la temporalidad, con un
+    piso de 240 horas: en 4h son 240 horas, el valor de siempre; en 1D, 60
+    días; en 1h, 240 velas. La operación más larga de los exports con la
+    config de 4h dura 16 velas en 1D y 179 en 1h.
     """
-    return datetime.timedelta(seconds=SECONDS[chart_tf] * HORIZONTE_VELAS)
+    return max(datetime.timedelta(seconds=SECONDS[chart_tf] * HORIZONTE_VELAS), HORIZONTE_MINIMO)
 
 
 def reglas(sl=SL, activacion=ACTIVACION, offset=OFFSET):
