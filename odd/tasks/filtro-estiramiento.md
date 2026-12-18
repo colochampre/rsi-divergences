@@ -8,12 +8,15 @@ Branch: `feat/filtro-estiramiento`. Delivery: ask-on-risk. Checks: `analysis/fil
 - S1. Simulate the filter as a rule, not as a split of existing trades: "¿Armo la simulación del filtro como regla, con esos umbrales y el control en pares no vistos?" / "Dale, si."
 - S2. Thresholds near 25% (15, 20, 30) and a volatility-normalized version.
 - S3. Choose on 2022-24 with half of the monitor pairs; control on 2025+ and on the other half.
+- S5. "Dale, agregalo": add the filter to `strategy.pine` as an input, off by default.
 - S4. Ask the user for exports when needed: "Si precisas algo de mi parte, como exports nuevos, avisame".
 
 ## Tasks
 
 - [x] T1 (S1) inline: optional `filtro` in `simular.operaciones`, applied to signals at close and to intrabar re-entries; default unchanged.
-- [x] T2 (S1-S3) inline: `analysis/filtro_estiramiento.py`, % and z-score thresholds, choice/control by period and by pair half.
+- [x] T2 (S1-S3) inline: `analysis/filtro_estiramiento.py`, % and z-score thresholds, choice/control by period and by pair half. 529e873
+- [x] T3 (S5) inline: `useStretch` / `stretchPerc` / `stretchLen` inputs in `strategy.pine`, applied to longSignal and shortSignal only.
+- [ ] T4 (S4) inline: compare the simulator with filtered 4h exports (AAVE, SFP, BAT, NEO, STX, DOGS); waiting for the user's exports.
 
 ## Log
 
@@ -21,3 +24,4 @@ Branch: `feat/filtro-estiramiento`. Delivery: ask-on-risk. Checks: `analysis/fil
 - L2 Diagnostic before this feature (scratch, 65 pairs, 4h, from 2022): stretch d*(close/SMA300-1) < -25% gave 67.4% / 0.52% per trade in 2022-24 and 68.1% / 0.54% in 2025+; the other 75% of trades about 0.07%. Positive in 50 of 60 months.
 - L3 T1: `filtro=None` leaves the simulator unchanged (SFPUSDT: 332 trades, 355.9%, same as `Par.operaciones`).
 - L4 T2 (65 pairs, 5m exits, funding, `neto` = sum minus 0.1% per trade): mean per trade rises with the % threshold in all three blocks (choice 0.13% -> 0.46% at 20%; A 2025+ 0.26% -> 0.42%; B 0.18% -> 0.29%; at 25%: 0.54 / 0.56 / 0.43). t holds or rises with about a third of the trades. Total `neto` is similar to no filter (A 2025+: 692 vs 527 at 20%, 572 at 25%; B: 757 vs 659 / 848): the filter wins on total only if slippage exceeds about 0.04-0.07% per side. The z-score version is worse than % in every block. Choice picks 20% (best t and neto in A 2022-24, plateau 15-30%).
+- L5 (2026-12-18) User: "Dale, agregalo. Luego exporto solo algunos pares en 4h o también de 1D?"
