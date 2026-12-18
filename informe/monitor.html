@@ -159,6 +159,11 @@ td.est .badge{min-width:6.25rem}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--ground)}
 .segs{display:flex;flex-wrap:wrap;gap:.5rem}
 .baldes{margin-top:.75rem;font-size:.875rem;color:var(--ink-2)}
+#eq{position:relative}
+#eq svg{touch-action:pan-y}
+#eq svg:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--panel);border:1px solid var(--rule);border-radius:3px;padding:.4rem .6rem;font-family:var(--f-data);font-size:.75rem;line-height:1.5;color:var(--ink);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.tip b{font-weight:600}.tip .p{color:var(--c1)}.tip .b{color:var(--c2)}.tip .dd{color:var(--ink-3)}
 .baldes b.pool{color:var(--c1)}.baldes b.balde{color:var(--c2)}
 .eqstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem 0;margin-top:1.125rem;border-top:1px solid var(--rule);padding-top:.875rem}
 .eqstats>div{padding:0 1.25rem;border-left:1px solid var(--rule-soft);min-width:0}
@@ -854,6 +859,8 @@ function curva(meses, pares, otra) {
         <text x="${(px + 4).toFixed(1)}" y="${M.t + 11}" fill="var(--ink-3)" font-size="10" font-family="IBM Plex Mono, monospace">${a.p}</text>`;
     }).join("");
   const linea = (serie) => serie.map((m, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(m.e).toFixed(1)).join(" ");
+  puntos = { xs: meses.map((m, i) => X(i)), yp: meses.map((m) => Y(m.e)), yb: otra ? otra.map((m) => Y(m.e)) : null,
+             meses: meses, otra: otra, ddp: bajoElAgua(meses), ddb: otra ? bajoElAgua(otra) : null };
   const d = linea(meses);
   let extra = "";
   if (otra) {
@@ -865,11 +872,62 @@ function curva(meses, pares, otra) {
     extra = `<path d="${linea(otra)}" fill="none" stroke="var(--c2)" stroke-width="2.2" stroke-linejoin="round"/>`
       + rotulo(yp, "Pool", "var(--c1)") + rotulo(yb, "Baldes", "var(--c2)");
   }
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${otra ? "Capital acumulado del pool y de los baldes por par" : "Capital acumulado de la cartera elegida"}">
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="${otra ? "Capital acumulado del pool y de los baldes por par" : "Capital acumulado de la cartera elegida"}. Pasá el cursor o usá las flechas para ver cada mes.">
     ${gy}${gx}${altas}${extra}
     <path d="${d}" fill="none" stroke="var(--c1)" stroke-width="2.2" stroke-linejoin="round"/>
+    <g id="cursor" visibility="hidden">
+      <line id="cur-l" y1="${M.t}" y2="${H - M.b}" stroke="var(--ink-3)" stroke-width="1"/>
+      <circle id="cur-p" r="4" fill="var(--c1)" stroke="var(--panel)" stroke-width="1.5"/>
+      ${otra ? '<circle id="cur-b" r="4" fill="var(--c2)" stroke="var(--panel)" stroke-width="1.5"/>' : ""}
+    </g>
     <line x1="${M.l}" y1="${H - M.b}" x2="${W - M.r}" y2="${H - M.b}" stroke="var(--rule)" stroke-width="1"/>
   </svg>`;
+}
+/* Lo que muestra el cursor sobre la curva: mes, capital y caída de cada serie. */
+let puntos = null;
+function cursor() {
+  const caja = $("eq"), svg = caja.querySelector("svg");
+  if (!svg || !puntos) return;
+  const tip = document.createElement("div");
+  tip.className = "tip";
+  tip.hidden = true;
+  caja.appendChild(tip);
+  const g = svg.querySelector("#cursor");
+  let actual = -1;
+  const mostrar = (i) => {
+    const p = puntos, n = p.xs.length;
+    i = Math.max(0, Math.min(n - 1, i));
+    actual = i;
+    svg.querySelector("#cur-l").setAttribute("x1", p.xs[i]);
+    svg.querySelector("#cur-l").setAttribute("x2", p.xs[i]);
+    svg.querySelector("#cur-p").setAttribute("cx", p.xs[i]);
+    svg.querySelector("#cur-p").setAttribute("cy", p.yp[i]);
+    if (p.yb) { svg.querySelector("#cur-b").setAttribute("cx", p.xs[i]); svg.querySelector("#cur-b").setAttribute("cy", p.yb[i]); }
+    g.setAttribute("visibility", "visible");
+    const fila = (clase, nombre, e, dd) => `<div><b class="${clase}">${nombre}</b> ${num(e, 2)}x <span class="dd">caída ${pct(dd)}</span></div>`;
+    tip.innerHTML = `<div>${esMes(p.meses[i].m)}, cierre de mes</div>`
+      + fila("p", p.otra ? "Pool" : "Capital", p.meses[i].e, p.ddp[i].dd)
+      + (p.otra ? fila("b", "Baldes", p.otra[i].e, p.ddb[i].dd) : "");
+    tip.hidden = false;
+    const escala = svg.getBoundingClientRect().width / W;
+    const x = p.xs[i] * escala, ancho = tip.offsetWidth, total = caja.clientWidth;
+    tip.style.left = Math.max(0, Math.min(total - ancho, x > total / 2 ? x - ancho - 12 : x + 12)) + "px";
+  };
+  const ocultar = () => { g.setAttribute("visibility", "hidden"); tip.hidden = true; };
+  svg.addEventListener("pointermove", (ev) => {
+    const r = svg.getBoundingClientRect();
+    const vx = (ev.clientX - r.left) * W / r.width;
+    let mejor = 0;
+    puntos.xs.forEach((x, i) => { if (Math.abs(x - vx) < Math.abs(puntos.xs[mejor] - vx)) mejor = i; });
+    mostrar(mejor);
+  });
+  svg.addEventListener("pointerleave", ocultar);
+  svg.addEventListener("blur", ocultar);
+  svg.addEventListener("keydown", (ev) => {
+    if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+    ev.preventDefault();
+    mostrar(actual < 0 ? puntos.xs.length - 1 : actual + (ev.key === "ArrowRight" ? 1 : -1));
+  });
 }
 function bajoElAgua(meses) {
   let peak = 1;
@@ -1142,6 +1200,7 @@ function recalcular() {
   $("eq-sub").textContent = ventana === "win" ? `${config}, desde ${esMes(inicio)}.` : `${config}, historia completa.`;
   const otra = baldes ? curvaBaldes(pares, ventana === "win" ? comun : null, apal, meses) : null;
   $("eq").innerHTML = curva(meses, pares, otra);
+  cursor();
   if (otra && meses.length > 1) {
     const anual = (e) => e > 0 && uno.years > 0 ? 100 * (Math.pow(e, 1 / uno.years) - 1) : NaN;
     const peor = (serie) => Math.max(...bajoElAgua(serie).map((p) => p.dd));
