@@ -16,7 +16,7 @@ Branch: `feat/filtro-estiramiento`. Delivery: ask-on-risk. Checks: `analysis/fil
 - [x] T1 (S1) inline: optional `filtro` in `simular.operaciones`, applied to signals at close and to intrabar re-entries; default unchanged.
 - [x] T2 (S1-S3) inline: `analysis/filtro_estiramiento.py`, % and z-score thresholds, choice/control by period and by pair half. 529e873
 - [x] T3 (S5) inline: `useStretch` / `stretchPerc` / `stretchLen` inputs in `strategy.pine`, applied to longSignal and shortSignal only.
-- [ ] T4 (S4) inline: compare the simulator with filtered 4h exports (AAVE, SFP, BAT, NEO, STX, DOGS); waiting for the user's exports.
+- [x] T4 (S4) inline: compare the simulator with filtered 4h exports (AAVE, SFP, BAT, NEO, STX, DOGS): `--validar`.
 
 ## Log
 
@@ -25,3 +25,4 @@ Branch: `feat/filtro-estiramiento`. Delivery: ask-on-risk. Checks: `analysis/fil
 - L3 T1: `filtro=None` leaves the simulator unchanged (SFPUSDT: 332 trades, 355.9%, same as `Par.operaciones`).
 - L4 T2 (65 pairs, 5m exits, funding, `neto` = sum minus 0.1% per trade): mean per trade rises with the % threshold in all three blocks (choice 0.13% -> 0.46% at 20%; A 2025+ 0.26% -> 0.42%; B 0.18% -> 0.29%; at 25%: 0.54 / 0.56 / 0.43). t holds or rises with about a third of the trades. Total `neto` is similar to no filter (A 2025+: 692 vs 527 at 20%, 572 at 25%; B: 757 vs 659 / 848): the filter wins on total only if slippage exceeds about 0.04-0.07% per side. The z-score version is worse than % in every block. Choice picks 20% (best t and neto in A 2022-24, plateau 15-30%).
 - L5 (2026-12-18) User: "Dale, agregalo. Luego exporto solo algunos pares en 4h o también de 1D?"
+- L6 (2026-12-18) User: "Exportados". T4 (`--validar`, exits replayed at 4h): 95.9% of the 558 export entries covered, 0 extra, 23 missing; t below the export by 0.00-0.51 per pair. Strategy Tester from 2022 on the same pairs: filtered 558 trades, 72.6% wins, 1.68% per trade, t 8.70; unfiltered 1887, 69.6%, 1.23%, t 11.66.

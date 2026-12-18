@@ -25,6 +25,8 @@ archivos por glob, así que el nombre importa.
 | `regimen.py` | ¿El resultado está repartido entre regímenes o concentrado en uno? Desglose por año, relación con la volatilidad y correlación entre símbolos. |
 | `pareado.py` | Comparación pareada de dos configuraciones sobre los mismos símbolos, con control de validez y descomposición del delta. |
 | `fiabilidad.py` | ¿Cuánto del resultado depende del orden de recorrido que asume el emulador? Incluye la cota pesimista. |
+| `barrido.py` | ¿Qué stop, trailing y largo del RSI sirven en otra temporalidad? Grilla con salidas a 5m, ordenada por meseta y controlada en 2025+ y en pares no vistos (`--chart 1d`, `--chart 1h`). |
+| `filtro_estiramiento.py` | ¿Mejora 4h tomar solo las señales con el precio lejos de su SMA de 300 velas? Simulado como regla, con control por período y por mitad de pares; `--validar` lo contrasta con los exports filtrados. |
 
 Todos se ejecutan sin argumentos: `python analysis/oos.py`
 
