@@ -40,14 +40,27 @@ import senales                                  # noqa: E402
 CHART_TF = "4h"
 FINE_TF = "5m"
 COMISION = 0.1                  # 0.05% por lado
-MAX_HORAS = 240
-CALENTAMIENTO = 500             # velas de 4h antes del primer resultado utilizable
+HORIZONTE_VELAS = 60            # velas del gráfico que puede durar una operación
+CALENTAMIENTO = 500             # velas del gráfico antes del primer resultado utilizable
 MAX_CADENA = 50                 # tope de reentradas encadenadas dentro de una vela
 
+#: Salidas de strategy.pine, en %: stop loss, activación y offset del trailing.
+SL, ACTIVACION, OFFSET = 5.0, 3.0, 0.6
 
-def reglas():
+
+def horizonte(chart_tf=CHART_TF):
+    """Cuánto puede durar una operación antes de descartarla por abierta.
+
+    Se mide en velas del gráfico para que escale con la temporalidad: en 4h
+    son 240 horas, el valor de siempre; en 1D, 60 días. La operación más larga
+    de los exports 1D con la config de 4h dura 16 velas.
+    """
+    return datetime.timedelta(seconds=SECONDS[chart_tf] * HORIZONTE_VELAS)
+
+
+def reglas(sl=SL, activacion=ACTIVACION, offset=OFFSET):
     """Las salidas de strategy.pine, de la más ajustada a la más ancha."""
-    return [rules.TrailingStop(activation=3.0, offset=0.6), rules.StopLoss(5.0)]
+    return [rules.TrailingStop(activation=activacion, offset=offset), rules.StopLoss(sl)]
 
 
 class Operacion(object):
@@ -67,13 +80,15 @@ def _utc(ms):
 
 
 def operaciones(velas_chart, serie_fina, comision=COMISION, reentrada_intravela=True,
-                fine_tf=FINE_TF):
+                fine_tf=FINE_TF, chart_tf=CHART_TF, salidas=None, rsi_len=senales.RSI_LEN):
     """Recorre las señales con estado de posición y devuelve las operaciones.
 
-    `velas_chart` son las velas del gráfico (4h) con su calentamiento incluido;
-    `serie_fina` es la CandleSeries donde se resuelven las salidas, y `fine_tf`
-    su granularidad. Las operaciones que no alcanzan a cerrar dentro del
-    horizonte se descartan: una posición abierta no es un resultado.
+    `velas_chart` son las velas del gráfico (`chart_tf`) con su calentamiento
+    incluido; `serie_fina` es la CandleSeries donde se resuelven las salidas, y
+    `fine_tf` su granularidad. `salidas` son las reglas de salida (por defecto,
+    las de strategy.pine) y `rsi_len` el largo del RSI de las señales. Las
+    operaciones que no alcanzan a cerrar dentro del horizonte se descartan: una
+    posición abierta no es un resultado.
 
     Validar contra un export pide `fine_tf="4h"`, que es la resolución con la
     que TradingView produjo ese export; estimar la realidad pide la más fina que
@@ -81,14 +96,16 @@ def operaciones(velas_chart, serie_fina, comision=COMISION, reentrada_intravela=
     """
     if not velas_chart:
         return []
-    motor = senales.Motor(velas_chart)
+    if salidas is None:
+        salidas = reglas()
+    motor = senales.Motor(velas_chart, rsi_len)
     por_vela = {}
     for s in motor.senales():
         por_vela.setdefault(s.index, s)
 
-    paso_chart = SECONDS[CHART_TF]
+    paso_chart = SECONDS[chart_tf]
     paso_fino = datetime.timedelta(seconds=SECONDS[fine_tf])
-    max_barras = max(2, int(MAX_HORAS * 3600 / SECONDS[fine_tf]))
+    max_barras = max(2, int(horizonte(chart_tf).total_seconds() / SECONDS[fine_tf]))
     inicio = _utc(velas_chart[0].time)
 
     def vela_de(momento):
@@ -109,7 +126,7 @@ def operaciones(velas_chart, serie_fina, comision=COMISION, reentrada_intravela=
             ventana = serie_fina.window(desde, max_barras)
             if not ventana:
                 break
-            fill = engine.replay(precio, largo, ventana, reglas(), comision)
+            fill = engine.replay(precio, largo, ventana, salidas, comision)
             if fill is None:
                 break           # sigue abierta al final de la historia
             salida = desde + paso_fino * fill.bars

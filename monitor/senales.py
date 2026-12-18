@@ -21,8 +21,9 @@ Dos convenciones de TradingView que importan:
 """
 import collections
 
-#: Parámetros de strategy.pine. No son configurables acá a propósito: si el
-#: Pine cambia, esto tiene que cambiar con él y volver a validarse.
+#: Parámetros de strategy.pine. Si el Pine cambia, esto tiene que cambiar con
+#: él y volver a validarse. El largo del RSI es la única excepción: se puede
+#: pasar a Motor() para barrer otros valores, pero el default es el del Pine.
 RSI_LEN = 8
 OB = 72
 OS = 28
@@ -110,10 +111,11 @@ class Motor(object):
     no solo el corriente.
     """
 
-    def __init__(self, velas):
+    def __init__(self, velas, rsi_len=RSI_LEN):
         self.velas = velas
+        self.rsi_len = rsi_len
         self.closes = [c.close for c in velas]
-        self.r, self.au, self.ad = _wilder(self.closes, RSI_LEN)
+        self.r, self.au, self.ad = _wilder(self.closes, rsi_len)
         self.hb = _barras_desde_extremo(self.r, LOOKBACK, True)
         self.lb = _barras_desde_extremo(self.r, LOOKBACK, False)
         self.max_price, self.max_rsi = [], []
@@ -201,8 +203,9 @@ class Motor(object):
         if i < 2 or i >= len(self.velas) or self.au[i - 1] is None:
             return None
         cambio = precio - self.closes[i - 1]
-        u = (self.au[i - 1] * (RSI_LEN - 1) + (cambio if cambio > 0 else 0.0)) / RSI_LEN
-        d = (self.ad[i - 1] * (RSI_LEN - 1) + (-cambio if cambio < 0 else 0.0)) / RSI_LEN
+        n = self.rsi_len
+        u = (self.au[i - 1] * (n - 1) + (cambio if cambio > 0 else 0.0)) / n
+        d = (self.ad[i - 1] * (n - 1) + (-cambio if cambio < 0 else 0.0)) / n
         valor = _rsi(u, d)
         # hb == 0 / lb == 0 con el RSI del instante: ante empate gana el más
         # reciente, que es esta misma vela.
@@ -214,6 +217,6 @@ class Motor(object):
         return self._condicion(i, valor, mr, nr)
 
 
-def divergencias(velas):
+def divergencias(velas, rsi_len=RSI_LEN):
     """Las señales de divergencia al cierre de cada vela."""
-    return Motor(velas).senales()
+    return Motor(velas, rsi_len).senales()
