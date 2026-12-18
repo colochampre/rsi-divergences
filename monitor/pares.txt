@@ -2,6 +2,7 @@
 # que se evaluaron en el informe de seleccion. Una linea por simbolo.
 # Agregar o quitar aca cambia que se monitorea; el estado guarda la historia
 # de los que ya estaban.
+# Fuera por baja en Binance: PNUTUSDT (2026-12).
 1INCHUSDT
 AAVEUSDT
 ACUUSDT
@@ -45,7 +46,6 @@ NEARUSDT
 NEOUSDT
 ONTUSDT
 ORDIUSDT
-PNUTUSDT
 ROSEUSDT
 RUNEUSDT
 SAFEUSDT

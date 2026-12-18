@@ -138,6 +138,10 @@ son raros: eso es lo buscado.
 La cartera vigente vive en `pool` dentro de `estado.json`. Editarla a mano es lo
 correcto: el monitor avisa, la decisión es tuya.
 
+Un par que deja de operarse (por ejemplo, una baja en Binance) se saca de
+`pares.txt` y de `pool`. Su historia queda en `estado.json`, pero ya no se mide
+ni genera avisos.
+
 ---
 
 ## Archivos

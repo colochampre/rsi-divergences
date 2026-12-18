@@ -204,10 +204,16 @@ def alertas(estado):
                    una decisión, porque está en la escala del informe.
       observar     el export pasa el corte para sumar, pero con menos de
                    MUESTRA_MINIMA operaciones efectivas: se muestra, no se decide.
+
+    Un par que se sacó de pares.txt no avisa nada: su historia queda en el
+    estado, pero ya no se mide, y sus últimas lecturas pedirían agregarlo.
     """
     pool = estado.get("pool", [])
+    vigentes = set(universo())
     out = []
     for sym, lecturas in sorted(estado.get("historia", {}).items()):
+        if sym not in vigentes:
+            continue
         ultimas = lecturas[-PERSISTENCIA:]
         if len(ultimas) < PERSISTENCIA:
             continue
