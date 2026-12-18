@@ -1,4 +1,5 @@
 <title>Los pares vigentes</title>
+<meta name="claude:search" content="Tablero mensual de una estrategia de divergencias del RSI en velas de 4 horas sobre futuros de cripto. Muestra los avisos del mes, la cartera vigente con su curva combinada y las estadísticas de cada par, con una explicación de cómo se eligieron. Tablas y gráficos de seguimiento, al estilo de un monitor de cartera.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -156,6 +157,9 @@ td.est .badge{min-width:6.25rem}
 .seg button{font-family:var(--f-data);font-size:.75rem;font-weight:500;padding:.375rem .75rem;border:none;background:transparent;color:var(--ink-3);cursor:pointer;border-right:1px solid var(--rule)}
 .seg button:last-child{border-right:none}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--ground)}
+.segs{display:flex;flex-wrap:wrap;gap:.5rem}
+.baldes{margin-top:.75rem;font-size:.875rem;color:var(--ink-2)}
+.baldes b.pool{color:var(--c1)}.baldes b.balde{color:var(--c2)}
 .eqstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem 0;margin-top:1.125rem;border-top:1px solid var(--rule);padding-top:.875rem}
 .eqstats>div{padding:0 1.25rem;border-left:1px solid var(--rule-soft);min-width:0}
 .eqstats>div:first-child{padding-left:0;border-left:none}
@@ -256,17 +260,24 @@ footer{border-top:1px solid var(--rule);padding-top:1.125rem;color:var(--ink-3);
           </div>
           <div class="chart-sub" id="eq-sub"></div>
         </div>
-        <div class="seg" role="group" aria-label="Ventana">
-          <button type="button" id="btn-full" aria-pressed="true">Historia completa</button>
-          <button type="button" id="btn-win" aria-pressed="false">Desde que cotizan todos</button>
+        <div class="segs">
+          <div class="seg" role="group" aria-label="Ventana">
+            <button type="button" id="btn-full" aria-pressed="true">Historia completa</button>
+            <button type="button" id="btn-win" aria-pressed="false">Desde que cotizan todos</button>
+          </div>
+          <div class="seg">
+            <button type="button" id="btn-baldes" aria-pressed="false">Pool vs. baldes</button>
+          </div>
         </div>
       </div>
       <div class="explica" id="i-curva" hidden style="margin-bottom:1rem">
         <p>Las marcas verticales indican cuándo empieza a operar cada par. Debajo, el área muestra cuánto por debajo de su máximo anterior estuvo el capital al cierre de cada mes.</p>
         <p id="uw-note"></p>
         <p><b>MAR</b> es el rendimiento anual dividido por la caída máxima: cuánto retorno paga cada punto de caída. No dice si la ventaja es real, eso lo dice el t; dice si la forma del camino conviene.</p>
+        <p><b>Pool vs. baldes</b> compara dos formas de repartir el capital. En el <b>pool</b>, la de esta página, todos los pares comparten un capital: cada operación toma el margen elegido del total y lo que gana uno lo aprovechan todos. En los <b>baldes</b>, como reserva capital Pionex para cada estrategia, cada par recibe al inicio una parte igual (con 1 par, 100%; con 2, 50%; con 3, 33%; con 4, 25%; con 5, 20%) y opera siempre con su balde entero, con el mismo apalancamiento: un balde solo compone sus propias ganancias, y el de un par que todavía no cotiza espera sin operar.</p>
       </div>
       <div id="eq"></div>
+      <div class="baldes" id="baldes-nota" hidden></div>
       <div id="underwater" style="margin-top:.25rem"></div>
       <div class="eqstats" id="eqstats"></div>
     </div>
@@ -731,7 +742,7 @@ const PRESETS = [
 ];
 const CLAVE = "vigentes.seleccion";
 let seleccion = new Set(PRESETS[0][2]);
-let margen = 30, apal = 1, ventana = "full", verSin = false;
+let margen = 30, apal = 1, ventana = "full", verSin = false, baldes = false;
 try {
   const guardada = JSON.parse(localStorage.getItem(CLAVE) || "null");
   if (Array.isArray(guardada)) seleccion = new Set(guardada.filter((s) => EXP[s]));
@@ -804,10 +815,25 @@ function operaciones(pares, desde) {
 }
 const primeraEntrada = (s) => OPS[s][0][0];
 
+/* Cada par con su balde: 1/N del capital inicial, operado entero y compuesto
+   solo con lo suyo. El total es el promedio de las curvas de cada par solo,
+   al cierre de los mismos meses que la curva del pool. */
+function curvaBaldes(pares, desde, lev, meses) {
+  const curvas = pares.map((s) => {
+    const r = SimPool.simulate(operaciones([s], desde), 1, lev, "slots", true);
+    return r ? r.curve : new Map();
+  });
+  const ult = curvas.map(() => 1);
+  return meses.map((x) => {
+    curvas.forEach((c, i) => { if (c.has(x.m)) ult[i] = c.get(x.m); });
+    return { m: x.m, e: ult.reduce((a, v) => a + v, 0) / pares.length };
+  });
+}
+
 const W = 980, H = 300, M = { t: 14, r: 16, b: 28, l: 52 };
-function curva(meses, pares) {
+function curva(meses, pares, otra) {
   if (meses.length < 2) return '<div class="vacio">No hay meses suficientes para dibujar la curva.</div>';
-  const vals = meses.map((x) => x.e);
+  const vals = meses.map((x) => x.e).concat(otra ? otra.map((x) => x.e) : []);
   const lo = Math.min(0.9, ...vals), hi = Math.max(1.1, ...vals);
   const X = (i) => M.l + (i / (meses.length - 1)) * (W - M.l - M.r);
   const Y = (v) => H - M.b - ((Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))) * (H - M.t - M.b);
@@ -827,9 +853,20 @@ function curva(meses, pares) {
       return `<line x1="${px.toFixed(1)}" y1="${M.t}" x2="${px.toFixed(1)}" y2="${H - M.b}" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="2 4" opacity=".65"/>
         <text x="${(px + 4).toFixed(1)}" y="${M.t + 11}" fill="var(--ink-3)" font-size="10" font-family="IBM Plex Mono, monospace">${a.p}</text>`;
     }).join("");
-  const d = meses.map((m, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(m.e).toFixed(1)).join(" ");
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Capital acumulado de la cartera elegida">
-    ${gy}${gx}${altas}
+  const linea = (serie) => serie.map((m, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(m.e).toFixed(1)).join(" ");
+  const d = linea(meses);
+  let extra = "";
+  if (otra) {
+    // Las dos curvas se nombran al final de cada línea, separadas si se pisan.
+    const fin = meses.length - 1;
+    let yp = Y(meses[fin].e), yb = Y(otra[fin].e);
+    if (Math.abs(yp - yb) < 14) { const c = (yp + yb) / 2, s = yp <= yb ? -1 : 1; yp = c + 7 * s; yb = c - 7 * s; }
+    const rotulo = (y, txt, color) => `<text x="${(X(fin) - 4).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="end" fill="${color}" font-size="11" font-weight="600" font-family="IBM Plex Mono, monospace">${txt}</text>`;
+    extra = `<path d="${linea(otra)}" fill="none" stroke="var(--c2)" stroke-width="2.2" stroke-linejoin="round"/>`
+      + rotulo(yp, "Pool", "var(--c1)") + rotulo(yb, "Baldes", "var(--c2)");
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${otra ? "Capital acumulado del pool y de los baldes por par" : "Capital acumulado de la cartera elegida"}">
+    ${gy}${gx}${altas}${extra}
     <path d="${d}" fill="none" stroke="var(--c1)" stroke-width="2.2" stroke-linejoin="round"/>
     <line x1="${M.l}" y1="${H - M.b}" x2="${W - M.r}" y2="${H - M.b}" stroke="var(--rule)" stroke-width="1"/>
   </svg>`;
@@ -1070,6 +1107,8 @@ function recalcular() {
   const pares = elegidos();
   $("btn-full").setAttribute("aria-pressed", String(ventana === "full"));
   $("btn-win").setAttribute("aria-pressed", String(ventana === "win"));
+  $("btn-baldes").setAttribute("aria-pressed", String(baldes));
+  $("baldes-nota").hidden = true;
   if (!pares.length) {
     ["eq", "underwater", "eqstats", "heatmap", "hm-stats", "tbl-sizing", "loo"].forEach((id) => { $(id).innerHTML = ""; });
     $("eq").innerHTML = '<div class="vacio">Elegí al menos un par para armar la cartera.</div>';
@@ -1101,7 +1140,27 @@ function recalcular() {
     + `${tsFull.length.toLocaleString("es-AR")} operaciones · cotizan todos desde ${esMes(inicio)}`;
   $("btn-win").textContent = "Desde " + esMes(inicio);
   $("eq-sub").textContent = ventana === "win" ? `${config}, desde ${esMes(inicio)}.` : `${config}, historia completa.`;
-  $("eq").innerHTML = curva(meses, pares);
+  const otra = baldes ? curvaBaldes(pares, ventana === "win" ? comun : null, apal, meses) : null;
+  $("eq").innerHTML = curva(meses, pares, otra);
+  if (otra && meses.length > 1) {
+    const anual = (e) => e > 0 && uno.years > 0 ? 100 * (Math.pow(e, 1 / uno.years) - 1) : NaN;
+    const peor = (serie) => Math.max(...bajoElAgua(serie).map((p) => p.dd));
+    const eb = otra[otra.length - 1].e, ep = meses[meses.length - 1].e;
+    const parte = (100 / pares.length).toFixed(0);
+    $("baldes-nota").innerHTML = `<b class="pool">Pool</b>: ${num(ep, 1)}x, ${pct(anual(ep))} anual, caída de ${pct(peor(meses))} al cierre de mes. `
+      + `<b class="balde">Baldes</b> de ${parte}% por par: ${num(eb, 1)}x, ${pct(anual(eb))} anual, caída de ${pct(peor(otra))}. `
+      + (pares.length === 1 ? "Con un solo par la diferencia es solo el tamaño: el balde opera el 100% y el pool el margen elegido."
+        : `El pool ${ep >= eb ? "termina" : "queda"} ${num(Math.max(ep, eb) / Math.min(ep, eb), 2)} veces ${ep >= eb ? "por encima" : "por debajo"} de los baldes.`);
+    if (pares.length > 1) {
+      // Parte de la diferencia es el tamaño de cada operación: con el pool al
+      // mismo tamaño que un balde, lo que queda es solo la forma de repartir.
+      const igual = SimPool.simulate(tsVentana, 1 / pares.length, apal, "slots", true);
+      const ei = SimPool.monthly(igual);
+      $("baldes-nota").innerHTML += ` Con el pool al mismo tamaño que un balde, ${parte}% por operación, da ${num(igual.equity, 1)}x `
+        + `y cae ${pct(peor(ei))}: lo que lo separa de los ${num(eb, 1)}x de los baldes viene solo de cómo se reparte el capital.`;
+    }
+    $("baldes-nota").hidden = false;
+  }
   $("underwater").innerHTML = caida(meses);
   $("eqstats").innerHTML = fichas(r1, r2, apal);
   const mensual = meses.length ? Math.max(...bajoElAgua(meses).map((p) => p.dd)) : 0;
@@ -1119,6 +1178,7 @@ function recalcular() {
 }
 $("btn-full").addEventListener("click", () => { ventana = "full"; recalcular(); });
 $("btn-win").addEventListener("click", () => { ventana = "win"; recalcular(); });
+$("btn-baldes").addEventListener("click", () => { baldes = !baldes; recalcular(); });
 pintarSelector();
 pintarControles();
 recalcular();
