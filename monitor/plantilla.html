@@ -904,7 +904,8 @@ function cursor() {
     svg.querySelector("#cur-p").setAttribute("cy", p.yp[i]);
     if (p.yb) { svg.querySelector("#cur-b").setAttribute("cx", p.xs[i]); svg.querySelector("#cur-b").setAttribute("cy", p.yb[i]); }
     g.setAttribute("visibility", "visible");
-    const fila = (clase, nombre, e, dd) => `<div><b class="${clase}">${nombre}</b> ${num(e, 2)}x <span class="dd">caída ${pct(dd)}</span></div>`;
+    const ganancia = (e) => { const g = Math.round(100 * (e - 1)); return (g < 0 ? "−" : "+") + String(Math.abs(g)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u2009") + "%"; };
+    const fila = (clase, nombre, e, dd) => `<div><b class="${clase}">${nombre}</b> ${num(e, 2)}x (${ganancia(e)}) <span class="dd">caída ${pct(dd)}</span></div>`;
     tip.innerHTML = `<div>${esMes(p.meses[i].m)}, cierre de mes</div>`
       + fila("p", p.otra ? "Pool" : "Capital", p.meses[i].e, p.ddp[i].dd)
       + (p.otra ? fila("b", "Baldes", p.otra[i].e, p.ddb[i].dd) : "");
