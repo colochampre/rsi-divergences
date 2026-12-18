@@ -82,13 +82,17 @@ def _utc(ms):
 
 
 def operaciones(velas_chart, serie_fina, comision=COMISION, reentrada_intravela=True,
-                fine_tf=FINE_TF, chart_tf=CHART_TF, salidas=None, rsi_len=senales.RSI_LEN):
+                fine_tf=FINE_TF, chart_tf=CHART_TF, salidas=None, rsi_len=senales.RSI_LEN,
+                filtro=None):
     """Recorre las señales con estado de posición y devuelve las operaciones.
 
     `velas_chart` son las velas del gráfico (`chart_tf`) con su calentamiento
     incluido; `serie_fina` es la CandleSeries donde se resuelven las salidas, y
     `fine_tf` su granularidad. `salidas` son las reglas de salida (por defecto,
-    las de strategy.pine) y `rsi_len` el largo del RSI de las señales. Las
+    las de strategy.pine) y `rsi_len` el largo del RSI de las señales.
+    `filtro(indice, largo, precio)`, si se pasa, decide si una señal se toma:
+    se consulta con el cierre de la vela de la señal y, en las reentradas
+    dentro de la vela, con el precio del extremo. Las
     operaciones que no alcanzan a cerrar dentro del horizonte se descartan: una
     posición abierta no es un resultado.
 
@@ -121,6 +125,8 @@ def operaciones(velas_chart, serie_fina, comision=COMISION, reentrada_intravela=
         if i >= len(velas_chart) or i < libre:
             continue
         largo = por_vela[indice].long
+        if filtro is not None and not filtro(indice, largo, velas_chart[indice].close):
+            continue
         entrada = _utc(velas_chart[i].time)
         precio = velas_chart[i].open
         desde = entrada
@@ -141,7 +147,7 @@ def operaciones(velas_chart, serie_fina, comision=COMISION, reentrada_intravela=
             # extremo que disparó la salida. Ahí la estrategia se reevalúa.
             extremo = velas_chart[j].low if largo else velas_chart[j].high
             nueva = motor.intravela(j, extremo)
-            if nueva is None:
+            if nueva is None or (filtro is not None and not filtro(j, nueva, extremo)):
                 break
             largo = nueva
             entrada = _utc(velas_chart[j].time)   # el export estampa la vela, no el instante

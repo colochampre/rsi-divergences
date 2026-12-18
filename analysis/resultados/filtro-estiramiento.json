@@ -1,0 +1,350 @@
+{
+ "sin filtro": {
+  "eleccion": {
+   "n": 3738,
+   "aciertos": 63.8,
+   "media": 0.133,
+   "t": 2.0,
+   "neto": 124.8,
+   "meses": 36,
+   "meses_pos": 24
+  },
+  "control_periodo": {
+   "n": 4317,
+   "aciertos": 65.0,
+   "media": 0.26,
+   "t": 4.19,
+   "neto": 691.8,
+   "meses": 24,
+   "meses_pos": 18
+  },
+  "control_pares": {
+   "n": 9434,
+   "aciertos": 64.6,
+   "media": 0.18,
+   "t": 4.36,
+   "neto": 757.1,
+   "meses": 60,
+   "meses_pos": 43
+  }
+ },
+ "% > 10": {
+  "eleccion": {
+   "n": 2078,
+   "aciertos": 64.9,
+   "media": 0.258,
+   "t": 2.86,
+   "neto": 327.8,
+   "meses": 36,
+   "meses_pos": 27
+  },
+  "control_periodo": {
+   "n": 2522,
+   "aciertos": 64.5,
+   "media": 0.231,
+   "t": 2.8,
+   "neto": 330.8,
+   "meses": 24,
+   "meses_pos": 19
+  },
+  "control_pares": {
+   "n": 5430,
+   "aciertos": 64.5,
+   "media": 0.187,
+   "t": 3.43,
+   "neto": 473.8,
+   "meses": 60,
+   "meses_pos": 41
+  }
+ },
+ "% > 15": {
+  "eleccion": {
+   "n": 1627,
+   "aciertos": 65.8,
+   "media": 0.357,
+   "t": 3.49,
+   "neto": 418.3,
+   "meses": 36,
+   "meses_pos": 29
+  },
+  "control_periodo": {
+   "n": 2078,
+   "aciertos": 65.0,
+   "media": 0.29,
+   "t": 3.17,
+   "neto": 395.3,
+   "meses": 24,
+   "meses_pos": 20
+  },
+  "control_pares": {
+   "n": 4358,
+   "aciertos": 65.4,
+   "media": 0.251,
+   "t": 4.16,
+   "neto": 659.4,
+   "meses": 60,
+   "meses_pos": 41
+  }
+ },
+ "% > 20": {
+  "eleccion": {
+   "n": 1251,
+   "aciertos": 66.9,
+   "media": 0.464,
+   "t": 3.97,
+   "neto": 455.5,
+   "meses": 36,
+   "meses_pos": 29
+  },
+  "control_periodo": {
+   "n": 1669,
+   "aciertos": 66.4,
+   "media": 0.416,
+   "t": 4.09,
+   "neto": 527.2,
+   "meses": 24,
+   "meses_pos": 19
+  },
+  "control_pares": {
+   "n": 3392,
+   "aciertos": 65.7,
+   "media": 0.294,
+   "t": 4.28,
+   "neto": 659.3,
+   "meses": 60,
+   "meses_pos": 40
+  }
+ },
+ "% > 25": {
+  "eleccion": {
+   "n": 875,
+   "aciertos": 67.2,
+   "media": 0.543,
+   "t": 3.81,
+   "neto": 387.7,
+   "meses": 36,
+   "meses_pos": 23
+  },
+  "control_periodo": {
+   "n": 1257,
+   "aciertos": 68.0,
+   "media": 0.555,
+   "t": 4.74,
+   "neto": 572.1,
+   "meses": 24,
+   "meses_pos": 19
+  },
+  "control_pares": {
+   "n": 2536,
+   "aciertos": 67.1,
+   "media": 0.434,
+   "t": 5.47,
+   "neto": 848.1,
+   "meses": 59,
+   "meses_pos": 43
+  }
+ },
+ "% > 30": {
+  "eleccion": {
+   "n": 622,
+   "aciertos": 68.0,
+   "media": 0.595,
+   "t": 3.53,
+   "neto": 307.8,
+   "meses": 33,
+   "meses_pos": 23
+  },
+  "control_periodo": {
+   "n": 916,
+   "aciertos": 68.6,
+   "media": 0.619,
+   "t": 4.44,
+   "neto": 475.8,
+   "meses": 24,
+   "meses_pos": 20
+  },
+  "control_pares": {
+   "n": 1858,
+   "aciertos": 67.4,
+   "media": 0.49,
+   "t": 5.27,
+   "neto": 724.3,
+   "meses": 58,
+   "meses_pos": 38
+  }
+ },
+ "% > 35": {
+  "eleccion": {
+   "n": 470,
+   "aciertos": 67.4,
+   "media": 0.448,
+   "t": 2.43,
+   "neto": 163.4,
+   "meses": 30,
+   "meses_pos": 22
+  },
+  "control_periodo": {
+   "n": 646,
+   "aciertos": 68.9,
+   "media": 0.708,
+   "t": 4.12,
+   "neto": 392.5,
+   "meses": 24,
+   "meses_pos": 21
+  },
+  "control_pares": {
+   "n": 1360,
+   "aciertos": 67.4,
+   "media": 0.478,
+   "t": 4.4,
+   "neto": 514.6,
+   "meses": 56,
+   "meses_pos": 38
+  }
+ },
+ "desvíos > 1": {
+  "eleccion": {
+   "n": 2102,
+   "aciertos": 64.2,
+   "media": 0.203,
+   "t": 2.25,
+   "neto": 215.5,
+   "meses": 36,
+   "meses_pos": 23
+  },
+  "control_periodo": {
+   "n": 2484,
+   "aciertos": 64.5,
+   "media": 0.222,
+   "t": 2.68,
+   "neto": 303.1,
+   "meses": 24,
+   "meses_pos": 20
+  },
+  "control_pares": {
+   "n": 5484,
+   "aciertos": 64.2,
+   "media": 0.174,
+   "t": 3.17,
+   "neto": 407.2,
+   "meses": 60,
+   "meses_pos": 41
+  }
+ },
+ "desvíos > 1.5": {
+  "eleccion": {
+   "n": 1523,
+   "aciertos": 64.3,
+   "media": 0.241,
+   "t": 2.25,
+   "neto": 215.4,
+   "meses": 36,
+   "meses_pos": 27
+  },
+  "control_periodo": {
+   "n": 1757,
+   "aciertos": 64.4,
+   "media": 0.236,
+   "t": 2.36,
+   "neto": 238.5,
+   "meses": 24,
+   "meses_pos": 18
+  },
+  "control_pares": {
+   "n": 3850,
+   "aciertos": 64.4,
+   "media": 0.18,
+   "t": 2.77,
+   "neto": 308.2,
+   "meses": 59,
+   "meses_pos": 40
+  }
+ },
+ "desvíos > 2": {
+  "eleccion": {
+   "n": 1047,
+   "aciertos": 65.1,
+   "media": 0.349,
+   "t": 2.65,
+   "neto": 260.2,
+   "meses": 35,
+   "meses_pos": 25
+  },
+  "control_periodo": {
+   "n": 984,
+   "aciertos": 67.1,
+   "media": 0.481,
+   "t": 3.56,
+   "neto": 375.1,
+   "meses": 23,
+   "meses_pos": 20
+  },
+  "control_pares": {
+   "n": 2314,
+   "aciertos": 65.8,
+   "media": 0.313,
+   "t": 3.74,
+   "neto": 493.1,
+   "meses": 59,
+   "meses_pos": 40
+  }
+ },
+ "desvíos > 2.5": {
+  "eleccion": {
+   "n": 630,
+   "aciertos": 67.3,
+   "media": 0.517,
+   "t": 3.1,
+   "neto": 262.9,
+   "meses": 32,
+   "meses_pos": 24
+  },
+  "control_periodo": {
+   "n": 521,
+   "aciertos": 67.9,
+   "media": 0.497,
+   "t": 2.88,
+   "neto": 206.8,
+   "meses": 23,
+   "meses_pos": 17
+  },
+  "control_pares": {
+   "n": 1256,
+   "aciertos": 67.0,
+   "media": 0.425,
+   "t": 3.73,
+   "neto": 408.1,
+   "meses": 56,
+   "meses_pos": 38
+  }
+ },
+ "desvíos > 3": {
+  "eleccion": {
+   "n": 301,
+   "aciertos": 68.8,
+   "media": 0.638,
+   "t": 2.6,
+   "neto": 161.9,
+   "meses": 29,
+   "meses_pos": 18
+  },
+  "control_periodo": {
+   "n": 265,
+   "aciertos": 71.7,
+   "media": 0.835,
+   "t": 3.56,
+   "neto": 194.8,
+   "meses": 22,
+   "meses_pos": 17
+  },
+  "control_pares": {
+   "n": 636,
+   "aciertos": 66.8,
+   "media": 0.414,
+   "t": 2.59,
+   "neto": 199.5,
+   "meses": 48,
+   "meses_pos": 28
+  }
+ }
+}
