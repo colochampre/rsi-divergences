@@ -49,6 +49,12 @@ allowBear = input.bool(true, "Bearish Divergences",                     group = 
 // ============================================================================
 enableLongs  = input.bool(true, "Enable Longs",  group = "ENTRIES")
 enableShorts = input.bool(true, "Enable Shorts", group = "ENTRIES")
+// Filtro de estiramiento: entrar sólo si el precio está lejos de su media en
+// contra de la operación (largo muy por debajo, corto muy por encima). Apagado
+// por defecto. Ver analysis/filtro_estiramiento.py.
+useStretch   = input.bool(false, "Only stretched entries",                                 group = "ENTRIES")
+stretchPerc  = input.float(20.0, "Min distance from SMA %", minval = 0.0, step = 1.0,      group = "ENTRIES")
+stretchLen   = input.int(300,    "Stretch SMA Length",      minval = 2, maxval = 500,      group = "ENTRIES")
 
 // ============================================================================
 // 3. EXITS — Inputs
@@ -108,8 +114,12 @@ bullDiv = barClosed and allowBull and (minPrice[1] < minPrice[2]) and (rsi[1] > 
 // ============================================================================
 // SIGNAL GENERATION
 // ============================================================================
-longSignal  = bullDiv and enableLongs
-shortSignal = bearDiv and enableShorts
+// El filtro sólo frena entradas: el cierre por divergencia opuesta, las
+// etiquetas y las alertas de divergencia siguen usando bullDiv y bearDiv.
+// Sin las velas suficientes para la media, la comparación con na da false.
+stretchPct  = (close / ta.sma(close, stretchLen) - 1) * 100
+longSignal  = bullDiv and enableLongs  and (not useStretch or stretchPct < -stretchPerc)
+shortSignal = bearDiv and enableShorts and (not useStretch or stretchPct > stretchPerc)
 
 // ============================================================================
 // ENTRY LOGIC
