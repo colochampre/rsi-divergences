@@ -1,7 +1,14 @@
 # Monitoreo mensual
 
-Recalcula el rendimiento de cada par del universo y avisa cuándo alguno cruza el
-umbral de ventaja estadística, para sumarlo o sacarlo de la cartera.
+Recalcula el rendimiento de cada par del universo y controla la salud de la
+estrategia entera: si la ventaja del conjunto de pares, con el filtro de
+estiramiento y neta de deslizamiento, sigue donde se espera.
+
+La cartera ya no se arma eligiendo pares por su `t`: las diferencias entre pares
+no se distinguen del azar, y el ranking de 2022-2024 no predice el de 2025 en
+adelante. El destino son todos los pares con el filtro al 25%, 5% de margen por
+operación y sin apalancamiento; mientras las señales las mande TradingView (20
+alertas como máximo), la transición son los 20 pares más líquidos.
 
 No hace falta exportar nada de TradingView. Las entradas las genera
 [`senales.py`](senales.py), que es la lógica de divergencia de
@@ -12,6 +19,7 @@ resuelve el motor de replay contra velas reales de Binance.
 python monitor/actualizar.py                  # todos los pares
 python monitor/actualizar.py AAVE SFP         # algunos
 python monitor/actualizar.py --reconstruir    # descarta la historia previa
+python monitor/actualizar.py --solo-liquidez  # solo refresca la liquidez, sin simular
 ```
 
 Requiere Python 3 y [bar-magnifier-estimator](https://github.com/colochampre/bar-magnifier-estimator)
@@ -96,7 +104,7 @@ registro aparte, `corroboradas_est25.json`:
 python monitor/corroborar.py --estiramiento=25 "backtest/SL 5.0 - Trailing 3.0 Offset 0.6 - Estiramiento 25"
 ```
 
-No tocan el t, los avisos ni `estado.json`, que siguen midiendo la estrategia
+No tocan el t ni `estado.json`, que siguen midiendo la estrategia
 sin filtro. La página los usa para el botón **Filtro 25%**, que arma todo el
 análisis de la cartera (curva, caída, mapa mensual, baldes, tamaño por operación,
 pares que sostienen el resultado y correlaciones) con esas operaciones. El
@@ -133,29 +141,41 @@ para volver a entrar.
 
 ---
 
-## Cuándo avisa
+## El control de salud
 
-Un corte seco en `t = 2` haría entrar y salir pares por el ruido de una sola
-operación, así que el aviso pide **margen y memoria**:
+Los avisos de sumar o sacar un par se retiraron: se apoyaban en el `t` de cada
+par, y ese `t` no predice el período siguiente. Lo que sí se puede vigilar es la
+ventaja del conjunto.
 
-- cruzar **1,8** hacia abajo estando en la cartera → candidato a salir
-- cruzar **2,2** hacia arriba estando afuera → candidato a entrar
-- y sostenerlo **dos lecturas seguidas**
+Cada corrida simula también cada par **con el filtro de estiramiento**
+(`ESTIRAMIENTO` en `actualizar.py`), descuenta funding y `SLIPPAGE` (0,08% por
+operación, medido en el VPS) y junta las operaciones de todos los pares en
+`estado["salud"]`:
 
-Para entrar hace falta además muestra: un export con menos de **100 operaciones
-efectivas** (`MUESTRA_MINIMA`) no genera "sumar" sino "en observación". Con 33
-operaciones, un `t` de 2,8 se sostiene en un puñado de ganadoras.
+- la ventana son los últimos `SALUD_MESES` (6) meses completos;
+- se comparan los aciertos y la media por operación con `ESPERADO` (67,4% y
+  +0,39%: el simulador con filtro de 2025 en adelante, en su propia escala,
+  porque lee algo más bajo que los exports) y con el punto de
+  equilibrio de la ventana;
+- **en línea** si la media no cae más de dos errores estándar por debajo de lo
+  esperado; **vigilar** si cae más; **alerta** si la media es cero o negativa.
 
-Entre 1,8 y 2,2 no se decide nada. Una estrategia de 4 horas suma unas cinco a
-ocho operaciones por par por mes, así que el `t` se mueve despacio y los avisos
-son raros: eso es lo buscado.
+Las pérdidas se agrupan en el tiempo (los meses de movimientos grandes del
+mercado pegan a muchos pares juntos), así que el error estándar por operación
+es optimista y "vigilar" aparece también en baches que después se recuperan:
+con los exports filtrados, la ventana de junio a noviembre de 2024 terminó en
+alerta y el semestre siguiente volvió a +0,57%. Es una señal para mirar, no una
+regla para apagar.
 
-La cartera vigente vive en `pool` dentro de `estado.json`. Editarla a mano es lo
-correcto: el monitor avisa, la decisión es tuya.
+La cartera en vivo sigue en `pool` dentro de `estado.json`, editada a mano.
+
+La liquidez de cada par (`estado["pares"][sym]["liquidez"]`) es el volumen medio
+diario en USDT de los últimos 30 días, de las velas diarias públicas de Binance.
+La página la usa para la cartera de transición de 20 pares: no se eligen por
+rendimiento sino por costo, porque el deslizamiento pesa más en los pares chicos.
 
 Un par que deja de operarse (por ejemplo, una baja en Binance) se saca de
-`pares.txt` y de `pool`. Su historia queda en `estado.json`, pero ya no se mide
-ni genera avisos.
+`pares.txt` y de `pool`. Su historia queda en `estado.json`, pero ya no se mide.
 
 ---
 
@@ -165,13 +185,13 @@ ni genera avisos.
 |---|---|
 | `senales.py` | La divergencia del Pine traducida, con el RSI de Wilder y los extremos del swing |
 | `simular.py` | Estado de posición y salidas replayadas: produce las operaciones |
-| `actualizar.py` | La corrida mensual: mide, guarda la historia y calcula los avisos |
+| `actualizar.py` | La corrida mensual: mide, guarda la historia, la liquidez y el control de salud |
 | `corroborar.py` | Mide desde exports de TradingView, en la escala del informe |
 | `validar_senales.py` | Contrasta las señales contra los exports de TradingView |
 | `validar_simulacion.py` | Contrasta las estadísticas punta a punta, a la temporalidad del gráfico |
-| `plantilla.html` | La página "Los pares vigentes": avisos, armador de cartera, los 65 pares y cómo se eligieron. `render()` la llena con `estado.json` y las operaciones de `corroboradas.json` y `corroboradas_est25.json` y la deja en `informe/monitor.html` |
+| `plantilla.html` | La página "Los pares vigentes": salud de la estrategia, armador de cartera, los pares y cómo se arma la cartera. `render()` la llena con `estado.json` y las operaciones de `corroboradas.json` y `corroboradas_est25.json` y la deja en `informe/monitor.html` |
 | `pares.txt` | El universo monitoreado, un símbolo por línea |
-| `estado.json` | Estadísticas por par, historia mensual, cartera y avisos |
+| `estado.json` | Estadísticas y liquidez por par, historia mensual, cartera en vivo y control de salud |
 | `corroboradas.json` | Registro acumulado de operaciones corroboradas, export tras export |
 | `corroboradas_est25.json` | El mismo registro para los exports con filtro de estiramiento al 25% |
 | `operaciones.json` | Las operaciones generadas, para reusar sin recalcular |

@@ -81,6 +81,30 @@ def _utc(ms):
     return datetime.datetime.fromtimestamp(ms / 1000.0, datetime.timezone.utc)
 
 
+def estiramiento(velas_chart, umbral, largo=300):
+    """Filtro de entrada para `operaciones(filtro=...)`: solo señales con el precio estirado.
+
+    Un largo se toma si el precio está más de `umbral`% por debajo de la SMA de
+    `largo` cierres de 4h; un corto, si está más de `umbral`% por encima. Es la
+    variante en % de analysis/filtro_estiramiento.py, con la misma semántica:
+    el último término de la media es el precio del instante que consulta el
+    simulador (el cierre de la señal o el extremo de una reentrada), no el
+    cierre de la vela. Sin `largo` velas de historia no hay decisión y la
+    señal no se toma.
+    """
+    acumulado = [0.0]
+    for v in velas_chart:
+        acumulado.append(acumulado[-1] + v.close)
+
+    def filtro(indice, es_largo, precio):
+        if indice < largo - 1:
+            return False
+        media = (acumulado[indice] - acumulado[indice - largo + 1] + precio) / largo
+        d = 1 if es_largo else -1
+        return d * (precio / media - 1) * 100 < -umbral
+    return filtro
+
+
 def operaciones(velas_chart, serie_fina, comision=COMISION, reentrada_intravela=True,
                 fine_tf=FINE_TF, chart_tf=CHART_TF, salidas=None, rsi_len=senales.RSI_LEN,
                 filtro=None):
