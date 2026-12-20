@@ -273,6 +273,9 @@ footer{border-top:1px solid var(--rule);padding-top:1.125rem;color:var(--ink-3);
           <div class="seg">
             <button type="button" id="btn-baldes" aria-pressed="false">Pool vs. baldes</button>
           </div>
+          <div class="seg" id="seg-filtro" hidden>
+            <button type="button" id="btn-filtro" aria-pressed="false">Filtro</button>
+          </div>
         </div>
       </div>
       <div class="explica" id="i-curva" hidden style="margin-bottom:1rem">
@@ -280,6 +283,7 @@ footer{border-top:1px solid var(--rule);padding-top:1.125rem;color:var(--ink-3);
         <p id="uw-note"></p>
         <p><b>MAR</b> es el rendimiento anual dividido por la caída máxima: cuánto retorno paga cada punto de caída. No dice si la ventaja es real, eso lo dice el t; dice si la forma del camino conviene.</p>
         <p><b>Pool vs. baldes</b> compara dos formas de repartir el capital. En el <b>pool</b>, la de esta página, todos los pares comparten un capital: cada operación toma el margen elegido del total y lo que gana uno lo aprovechan todos. En los <b>baldes</b>, como reserva capital Pionex para cada estrategia, cada par recibe al inicio una parte igual (con 1 par, 100%; con 2, 50%; con 3, 33%; con 4, 25%; con 5, 20%) y opera siempre con su balde entero, con el mismo apalancamiento: un balde solo compone sus propias ganancias, y el de un par que todavía no cotiza espera sin operar.</p>
+        <p id="i-filtro" hidden></p>
       </div>
       <div id="eq"></div>
       <div class="baldes" id="baldes-nota" hidden></div>
@@ -414,7 +418,12 @@ const esMes = (m) => MESES[parseInt(m.slice(5, 7), 10) - 1] + " " + m.slice(2, 4
 const esFecha = (f) => parseInt(f.slice(8, 10), 10) + " " + MESES[parseInt(f.slice(5, 7), 10) - 1] + " " + f.slice(0, 4);
 const lista = (xs) => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " y " + xs[xs.length - 1];
 const U = D.umbral;
-const OPS = D.ops || {};
+// Las operaciones de la cartera: las de siempre, o las de los exports con el
+// filtro de estiramiento si el botón está prendido. La tabla de pares y los
+// avisos siempre miden la estrategia sin filtro.
+const OPS_SIN = D.ops || {};
+const FILTRO = D.filtro || null;
+let OPS = OPS_SIN;
 const PALABRA = ["cero", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
 // Historia fija de la selección: los exports originales y cuántos eran de Bybit.
 const EXPORTS_ORIGINALES = 70, DE_BYBIT = 5;
@@ -747,7 +756,7 @@ const PRESETS = [
 ];
 const CLAVE = "vigentes.seleccion";
 let seleccion = new Set(PRESETS[0][2]);
-let margen = 30, apal = 1, ventana = "full", verSin = false, baldes = false;
+let margen = 30, apal = 1, ventana = "full", verSin = false, baldes = false, filtro = false;
 try {
   const guardada = JSON.parse(localStorage.getItem(CLAVE) || "null");
   if (Array.isArray(guardada)) seleccion = new Set(guardada.filter((s) => EXP[s]));
@@ -1163,16 +1172,23 @@ function aviso(pares, completa, juntos, ventanaCorta) {
 
 function cambio_() { guardar(); pintarSelector(); recalcular(); }
 function recalcular() {
-  const pares = elegidos();
+  OPS = filtro ? FILTRO.ops : OPS_SIN;
+  MENSUAL.clear();
+  const todos = elegidos();
+  const pares = todos.filter((s) => OPS[s] && OPS[s].length > 1);
+  const fuera = todos.filter((s) => !pares.includes(s));
+  if (FILTRO) $("btn-filtro").setAttribute("aria-pressed", String(filtro));
   $("btn-full").setAttribute("aria-pressed", String(ventana === "full"));
   $("btn-win").setAttribute("aria-pressed", String(ventana === "win"));
   $("btn-baldes").setAttribute("aria-pressed", String(baldes));
   $("baldes-nota").hidden = true;
   if (!pares.length) {
     ["eq", "underwater", "eqstats", "heatmap", "hm-stats", "tbl-sizing", "loo"].forEach((id) => { $(id).innerHTML = ""; });
-    $("eq").innerHTML = '<div class="vacio">Elegí al menos un par para armar la cartera.</div>';
+    $("eq").innerHTML = todos.length
+      ? '<div class="vacio">Ninguno de los pares elegidos tiene operaciones con el filtro.</div>'
+      : '<div class="vacio">Elegí al menos un par para armar la cartera.</div>';
     $("uw-note").textContent = "";
-    $("resumen").textContent = "Ningún par elegido.";
+    $("resumen").textContent = todos.length ? "Sin operaciones con el filtro." : "Ningún par elegido.";
     $("eq-sub").textContent = "";
     $("aviso-seleccion").className = "callout calm";
     $("aviso-seleccion").innerHTML = '<div class="eyebrow">Sin cartera</div><p>Activá pares arriba, o elegí una de las carteras rápidas.</p>';
@@ -1191,12 +1207,14 @@ function recalcular() {
   const uno = apal === 2 ? r2 : r1;
   const meses = SimPool.monthly(uno);
   const inicio = SimPool.mes(comun);
-  const config = `Margen ${margen}%, ${apal === 2 ? "con 2x" : "sin apalancamiento"}`;
+  const config = `Margen ${margen}%, ${apal === 2 ? "con 2x" : "sin apalancamiento"}`
+    + (filtro ? `, con filtro de estiramiento ${FILTRO.estiramiento}%` : "");
   escalaMensual = Math.max(5, Math.round(15 * margen * apal / 30));
   $("hm-min").textContent = "−" + escalaMensual + "%";
   $("hm-max").textContent = "+" + escalaMensual + "%";
   $("resumen").innerHTML = `<b>${pares.length} ${pares.length === 1 ? "par" : "pares"}</b>: ${pares.map(corto).join(", ")} · `
-    + `${tsFull.length.toLocaleString("es-AR")} operaciones · cotizan todos desde ${esMes(inicio)}`;
+    + `${tsFull.length.toLocaleString("es-AR")} operaciones · cotizan todos desde ${esMes(inicio)}`
+    + (fuera.length ? ` · sin operaciones con el filtro: ${fuera.map(corto).join(", ")}` : "");
   $("btn-win").textContent = "Desde " + esMes(inicio);
   $("eq-sub").textContent = ventana === "win" ? `${config}, desde ${esMes(inicio)}.` : `${config}, historia completa.`;
   const otra = baldes ? curvaBaldes(pares, ventana === "win" ? comun : null, apal, meses) : null;
@@ -1239,6 +1257,16 @@ function recalcular() {
 $("btn-full").addEventListener("click", () => { ventana = "full"; recalcular(); });
 $("btn-win").addEventListener("click", () => { ventana = "win"; recalcular(); });
 $("btn-baldes").addEventListener("click", () => { baldes = !baldes; recalcular(); });
+if (FILTRO) {
+  $("seg-filtro").hidden = false;
+  $("btn-filtro").textContent = `Filtro ${FILTRO.estiramiento}%`;
+  $("i-filtro").hidden = false;
+  $("i-filtro").innerHTML = `<b>Filtro ${FILTRO.estiramiento}%</b> arma la cartera con los exports de la estrategia que solo toma `
+    + `las señales con el precio a más de ${FILTRO.estiramiento}% de su media de 300 velas, en contra de la señal. `
+    + "Opera bastante menos, pero cada operación rinde más. Cambia todo el análisis de la cartera, de la curva a las correlaciones; "
+    + "la tabla de pares y los avisos siguen midiendo la estrategia sin filtro.";
+  $("btn-filtro").addEventListener("click", () => { filtro = !filtro; recalcular(); });
+}
 pintarSelector();
 pintarControles();
 recalcular();
