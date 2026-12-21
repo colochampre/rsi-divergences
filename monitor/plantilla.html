@@ -79,18 +79,22 @@ svg{display:block;max-width:100%;height:auto}
 .explica{background:var(--panel-2);border-radius:3px;padding:.875rem 1.125rem;display:flex;flex-direction:column;gap:.625rem;font-size:.875rem;color:var(--ink-2)}
 .explica p{text-align:justify;hyphens:auto}
 .explica h3{font-size:.875rem}
-/* notices */
-.avisos{display:flex;flex-direction:column;gap:.625rem}
-.aviso{display:flex;gap:.875rem;align-items:baseline;flex-wrap:wrap;border:1px solid var(--rule);border-left:3px solid var(--c2);border-radius:3px;background:var(--panel);padding:.875rem 1.125rem}
-.aviso.quitar{border-left-color:var(--neg)}
-.aviso.agregar{border-left-color:var(--good)}
-.aviso.observar{border-left-color:var(--ink-3)}
-.aviso .que{font-family:var(--f-data);font-size:.6875rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--c2);min-width:8.5rem}
-.aviso.quitar .que{color:var(--neg)}
-.aviso.agregar .que{color:var(--good)}
-.aviso.observar .que{color:var(--ink-3)}
-.aviso .par{font-family:var(--f-display);font-weight:700;font-size:1rem;min-width:4.5rem}
-.aviso .por{color:var(--ink-2);font-size:.875rem;flex:1 1 20rem;min-width:0}
+/* health check */
+.callout.vigilar{border-left-color:var(--c2)}
+.callout.vigilar .eyebrow{color:var(--c2)}
+.callout.alerta .eyebrow{color:var(--neg)}
+.salud-medidas{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem 0;border-top:1px solid var(--rule);padding-top:.875rem}
+.salud-medidas>div{padding:0 1.25rem;border-left:1px solid var(--rule-soft);min-width:0;display:flex;flex-direction:column;gap:.125rem}
+.salud-medidas>div:first-child{padding-left:0;border-left:none}
+@media(max-width:40rem){.salud-medidas>div{padding:0;border-left:none}}
+.salud-medidas .que{font-family:var(--f-data);font-size:.625rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.salud-medidas b{font-family:var(--f-data);font-size:1.375rem;font-weight:600;font-variant-numeric:tabular-nums}
+.salud-medidas span.ref{font-size:.75rem;color:var(--ink-3)}
+.barra{display:inline-block;vertical-align:middle;position:relative;height:.75rem;width:9rem;background:var(--panel-2);border-radius:2px}
+.barra::before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--ink-3)}
+.barra i{position:absolute;top:0;bottom:0}
+.barra i.mas{left:50%;background:color-mix(in srgb,var(--c1) 60%,transparent)}
+.barra i.menos{right:50%;background:color-mix(in srgb,var(--neg) 60%,transparent)}
 .calma{border:1px dashed var(--rule);border-radius:3px;padding:1rem 1.125rem;color:var(--ink-3);font-size:.875rem}
 /* tables */
 table{border-collapse:collapse;width:100%;font-size:.8125rem}
@@ -225,15 +229,16 @@ footer{border-top:1px solid var(--rule);padding-top:1.125rem;color:var(--ink-3);
     <div class="shead">
       <div class="eyebrow">Este mes</div>
       <div class="hrow">
-        <h2 id="avisos-titulo">Sin cambios</h2>
-        <button type="button" class="info" aria-expanded="false" aria-controls="i-avisos" aria-label="Qué significa cada aviso">i</button>
+        <h2>Salud de la estrategia</h2>
+        <button type="button" class="info" aria-expanded="false" aria-controls="i-salud" aria-label="Qué mide el control de salud">i</button>
       </div>
-      <div class="explica" id="i-avisos" hidden>
-        <p>Un aviso aparece cuando un par cruza el umbral y lo sostiene <span id="i-persist">dos</span> lecturas mensuales seguidas. El corte no es seco: entre <span class="mono" id="i-bajo">1,8</span> y <span class="mono" id="i-alto">2,2</span> no se decide nada, para que un par no entre y salga por el ruido de una sola operación.</p>
-        <p><b>Sumar</b> y <b>sacar</b> se apoyan en un export reciente de TradingView, medido en la misma escala que la cartera: son decisiones. <b>Exportar y mirar</b> viene del simulador, que recalcula los pares solo pero queda entre 0,1 y 0,8 de t por debajo del export: nomina, no decide. <b>En observación</b> es un par que pasa el corte con menos de <span class="mono" id="i-muestra">100</span> operaciones efectivas: con una muestra así, unas pocas ganadoras sostienen todo el resultado.</p>
+      <div class="explica" id="i-salud" hidden>
+        <p>No se vigila par por par: se vigila la estrategia entera. Cada mes se toman las operaciones de todos los pares con el filtro de estiramiento, netas de comisión, funding y deslizamiento, y se miran las de los últimos meses contra lo esperado: el porcentaje de aciertos y lo que deja cada operación en promedio.</p>
+        <p><b>En línea</b>: el promedio por operación está dentro de lo esperado. <b>Vigilar</b>: cayó más de dos errores estándar por debajo de lo esperado, pero sigue siendo positivo. <b>Alerta</b>: el promedio por operación es cero o negativo, es decir, por debajo del punto de equilibrio. El <b>equilibrio</b> es el porcentaje de aciertos que, con las ganancias y pérdidas medias de la ventana, deja el resultado en cero.</p>
+        <p>Los avisos de sumar o sacar un par se retiraron porque las diferencias entre pares no se distinguen del azar: elegir los pares por su t en 2022-2024 y medirlos desde 2025 da una correlación de rangos cercana a cero. Lo que sí se puede controlar es si la ventaja del conjunto sigue viva.</p>
       </div>
     </div>
-    <div class="avisos" id="avisos"></div>
+    <div id="salud"></div>
   </section>
 
   <section>
@@ -243,10 +248,10 @@ footer{border-top:1px solid var(--rule);padding-top:1.125rem;color:var(--ink-3);
         <h2>Armá la cartera</h2>
         <button type="button" class="info" aria-expanded="false" aria-controls="i-cartera" aria-label="Cómo se simula la cartera">i</button>
       </div>
-      <p class="note">Elegí pares, margen y apalancamiento: la curva, la caída, el mes a mes y los análisis de abajo se recalculan con las operaciones de esos pares.</p>
+      <p class="note">Abre en el destino: todos los pares con el filtro, 5% de margen por operación y sin apalancamiento. Cambiá pares, margen o apalancamiento y la curva, la caída, el mes a mes y los análisis de abajo se recalculan.</p>
       <div class="explica" id="i-cartera" hidden>
         <p>Los pares elegidos reparten un mismo capital. Cada operación toma como margen el porcentaje elegido del capital, el apalancamiento multiplica su resultado sin pedir más margen, y una señal que llega con el capital comprometido no entra. Cada par sostiene una sola posición a la vez y las ganancias se reinvierten.</p>
-        <p>Las operaciones son las del export de TradingView de cada par, recorridas contra velas reales de Binance a 5 minutos con comisión y funding: las mismas que miden los avisos. Cada nuevo export las actualiza.</p>
+        <p>Las operaciones son las del export de TradingView de cada par, recorridas contra velas reales de Binance a 5 minutos con comisión y funding, y con el filtro de estiramiento si está prendido. A cada una se le descuenta además el deslizamiento medido, <span id="i-slip">0,08%</span> por operación. Cada nuevo export las actualiza.</p>
       </div>
     </div>
     <div class="panel selector">
@@ -281,7 +286,8 @@ footer{border-top:1px solid var(--rule);padding-top:1.125rem;color:var(--ink-3);
       <div class="explica" id="i-curva" hidden style="margin-bottom:1rem">
         <p>Las marcas verticales indican cuándo empieza a operar cada par. Debajo, el área muestra cuánto por debajo de su máximo anterior estuvo el capital al cierre de cada mes.</p>
         <p id="uw-note"></p>
-        <p><b>MAR</b> es el rendimiento anual dividido por la caída máxima: cuánto retorno paga cada punto de caída. No dice si la ventaja es real, eso lo dice el t; dice si la forma del camino conviene.</p>
+        <p id="slip-note"></p>
+        <p><b>MAR</b> es el rendimiento anual dividido por la caída máxima: cuánto retorno paga cada punto de caída. No dice si la ventaja es real; dice si la forma del camino conviene.</p>
         <p><b>Pool vs. baldes</b> compara dos formas de repartir el capital. En el <b>pool</b>, la de esta página, todos los pares comparten un capital: cada operación toma el margen elegido del total y lo que gana uno lo aprovechan todos. En los <b>baldes</b>, como reserva capital Pionex para cada estrategia, cada par recibe al inicio una parte igual (con 1 par, 100%; con 2, 50%; con 3, 33%; con 4, 25%; con 5, 20%) y opera siempre con su balde entero, con el mismo apalancamiento: un balde solo compone sus propias ganancias, y el de un par que todavía no cotiza espera sin operar.</p>
         <p id="i-filtro" hidden></p>
       </div>
@@ -318,7 +324,7 @@ footer{border-top:1px solid var(--rule);padding-top:1.125rem;color:var(--ink-3);
         </div>
       </div>
       <div class="explica" id="i-margen" hidden style="margin-bottom:1rem">
-        <p>Más margen por operación significa menos posiciones simultáneas y más señales perdidas, y suele rendir más: el capital se concentra donde hay señal. Un margen marcado como <b>borde</b> divide el capital en partes exactas que llegan a llenarse; ahí el resultado depende de cómo se cuente el margen y no de la estrategia, así que conviene evitarlo.</p>
+        <p>Más margen por operación significa menos posiciones simultáneas y, cuando se llenan, más señales perdidas. Mientras no se pierdan señales, ganancia y caída crecen juntas; cuando se pierden, la caída sigue creciendo y la ganancia no, porque las señales llegan en tandas. Con muchos pares, el rendimiento ajustado por caída (MAR) casi no cambia entre 3% y 12,5% de margen, pero arriba de 7,5% empiezan a perderse señales. Un margen marcado como <b>borde</b> divide el capital en partes exactas que llegan a llenarse; ahí el resultado depende de cómo se cuente el margen y no de la estrategia.</p>
       </div>
       <div class="scroller"><table id="tbl-sizing"></table></div>
     </div>
@@ -355,11 +361,11 @@ footer{border-top:1px solid var(--rule);padding-top:1.125rem;color:var(--ink-3);
         <h2 id="tabla-titulo">Todos los pares</h2>
         <button type="button" class="info" aria-expanded="false" aria-controls="i-tabla" aria-label="Cómo leer las columnas">i</button>
       </div>
-      <p class="note">Ordená por cualquier columna con un clic en su título. El estado se decide con el t descontado del export.</p>
+      <p class="note">Ordená por cualquier columna con un clic en su título. El t es un diagnóstico de cada par, no el criterio con que se arma la cartera. Esta tabla es bruta: sin filtro y sin descontar el deslizamiento.</p>
       <div class="explica" id="i-tabla" hidden>
         <p><b>Simulado.</b> Se recalcula solo cada mes para todos los pares: sirve para ver quién se movió. Su <b>t</b> queda entre 0,1 y 0,8 por debajo del export porque no reproduce las operaciones que nacen del recálculo intravela de TradingView. La miniatura muestra el t mes a mes con la línea de 2.</p>
         <p><b>Export a 5 minutos.</b> Las operaciones del export de TradingView recorridas contra velas reales de 5 minutos, netas de comisión y funding. <b>pp/op</b> es lo que deja cada operación en promedio, en puntos porcentuales de la posición. El <b>t</b> mide cuántos errores estándar separan ese promedio del cero: por debajo de 2, no se distingue de la suerte.</p>
-        <p>El <b>t descontado</b> pesa cada operación por su antigüedad, con vida media de dos años: una de hace dos años vale la mitad que una de hoy. Es el que decide, porque el t acumulado tarda años en enterarse de que un par se apagó. El <b>n efectivo</b> es cuántas operaciones equivale ese peso.</p>
+        <p>El <b>t descontado</b> pesa cada operación por su antigüedad, con vida media de dos años: una de hace dos años vale la mitad que una de hoy. Pesa lo reciente, porque el t acumulado tarda años en enterarse de que un par se apagó; sigue siendo un diagnóstico, no un selector. El <b>n efectivo</b> es cuántas operaciones equivale ese peso.</p>
         <p>La fecha en <span class="ciclo1">naranja</span> marca un par de <b>ciclo único</b>: cotiza desde 2024 y no atravesó el mercado bajista de 2022. El anual y la caída máxima por par suponen todo el capital en cada operación, así que no se comparan con los de la cartera.</p>
       </div>
     </div>
@@ -373,18 +379,24 @@ footer{border-top:1px solid var(--rule);padding-top:1.125rem;color:var(--ink-3);
     <div class="shead">
       <div class="eyebrow">El origen</div>
       <div class="hrow">
-        <h2>Cómo se eligieron</h2>
-        <button type="button" class="info" aria-expanded="false" aria-controls="i-origen" aria-label="Qué se midió y con qué reglas">i</button>
+        <h2>Cómo se arma la cartera</h2>
+        <button type="button" class="info" aria-expanded="false" aria-controls="i-origen" aria-label="Qué se midió y por qué la cartera es así">i</button>
       </div>
       <div class="explica" id="i-origen" hidden>
         <h3>La estrategia</h3>
         <p><a href="https://www.tradingview.com/script/pn6hOL4l-RSI-Divergence-Strategy/" target="_blank" rel="noopener">RSI Divergence Strategy</a> en gráfico de 4 horas, sin toma de ganancias, stop de 5,0% y trailing que se activa a 3,0% con 0,6% de distancia. Comisión de 0,05% por lado.</p>
+        <h3>Por qué no se elige por t</h3>
+        <p>Entre pares sin ventaja alguna, el t de unos cuantos supera 2 por azar, y la dispersión de aciertos entre pares no supera la que da el azar. Se probó elegir antes y medir después: elegir por t en 2022-2024 y medir desde 2025 da una correlación de rangos de 0,06, es decir, ninguna. Con 20 pares la comparación fue contra 200 carteras al azar, en tres cortes: ni el t más alto, ni los pares con menos señales, ni los más antiguos, ni los de más señales ganaron de forma consistente. Tampoco se distinguen los pares nuevos: los listados desde 2024 rinden +0,40% por operación contra +0,45% de los anteriores.</p>
+        <h3>El filtro de estiramiento</h3>
+        <p>Solo toma las señales con el precio a más de 25% de su media de 300 velas, en contra de la señal. Neto de deslizamiento, deja +0,47% por operación en 2022-2024 y +0,43% desde 2025, contra +0,15% y +0,25% sin filtro. El umbral de 25% se eligió mirando todos los datos, pero se sostuvo en los dos períodos.</p>
+        <h3>Cuántos pares y qué margen</h3>
+        <p>Más pares mejoran el rendimiento ajustado por caída (MAR), y como elegirlos por desempeño no funciona, el destino es operar todos los que tienen operaciones con el filtro. Mientras TradingView mande las señales, las alertas permiten 20 pares: la transición toma los 20 más líquidos, salteando los que casi no operan con el filtro, un criterio que no depende del desempeño pasado. Con 20 pares nunca hubo más de 10 posiciones abiertas, así que la transición va al 10% de margen sin perder señales: desde 2025, 14,5% anual con caída máxima de 10,9% (MAR 1,32, el mismo que al 5%); arriba de 12,5% empieza a perder señales y el MAR baja. Cuando el VPS genere las señales, el límite desaparece. El margen casi no mueve el MAR entre 3% y 12,5%; con todos los pares, arriba de 7,5% se pierden señales (entre 8% y 13%) y con 5% se pierde entre 0% y 3%. El apalancamiento escala por igual ganancia y caída. Con 5% y sin apalancamiento, el rendimiento anual fue 12% en 2022-2024, 14% desde 2025 y 22% desde julio de 2025, con caída máxima de 9%, 13% y 15%.</p>
+        <h3>Cómo se midió</h3>
+        <p>TradingView no sabe en qué orden recorrió el precio cada vela de 4 horas, y el trailing se mueve dentro de cada vela que atraviesa la operación. Las <span id="i-nops">—</span> operaciones de los exports se volvieron a recorrer contra velas reales de Binance a 5 minutos, con el funding histórico de cada posición. Antes se verificó que cada replay reprodujera su export: los 65 pares superaron el 98% de coincidencia, salvo BTC con 91%. Todas las simulaciones de cartera descuentan <span id="i-slip2">0,08%</span> de deslizamiento por operación, medido en el VPS.</p>
         <h3>Por qué no alcanza el Strategy Tester</h3>
         <p>Corre un símbolo por vez y supone todo el capital disponible siempre. Operando varios pares desde una cuenta, las operaciones se pisan y compiten por el mismo capital, y las que llegan sin margen libre no entran. Por eso la cartera se simula aparte.</p>
-        <h3>Cómo se midió</h3>
-        <p>TradingView no sabe en qué orden recorrió el precio cada vela de 4 horas, y el trailing se mueve dentro de cada vela que atraviesa la operación. Las <span id="i-nops">—</span> operaciones de los exports se volvieron a recorrer contra velas reales de Binance a 5 minutos, con el funding histórico de cada posición. Antes se verificó que cada replay reprodujera su export: los 65 pares superaron el 98% de coincidencia, salvo BTC con 91%.</p>
         <h3>Qué no se midió</h3>
-        <p>El deslizamiento, porque cada stop se ejecuta a su precio exacto, y la liquidación con apalancamiento.</p>
+        <p>La liquidación con apalancamiento, y el deslizamiento de los pares chicos, que puede ser mayor que el medido.</p>
       </div>
     </div>
     <div class="panel"><div class="funnel" id="funnel"></div></div>
@@ -418,12 +430,14 @@ const esMes = (m) => MESES[parseInt(m.slice(5, 7), 10) - 1] + " " + m.slice(2, 4
 const esFecha = (f) => parseInt(f.slice(8, 10), 10) + " " + MESES[parseInt(f.slice(5, 7), 10) - 1] + " " + f.slice(0, 4);
 const lista = (xs) => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " y " + xs[xs.length - 1];
 const U = D.umbral;
-// Las operaciones de la cartera: las de siempre, o las de los exports con el
-// filtro de estiramiento si el botón está prendido. La tabla de pares y los
-// avisos siempre miden la estrategia sin filtro.
+// Las operaciones de la cartera: las de los exports con el filtro de
+// estiramiento si el botón está prendido, o las de siempre. La tabla de pares
+// siempre mide la estrategia sin filtro y bruta de deslizamiento.
 const OPS_SIN = D.ops || {};
 const FILTRO = D.filtro || null;
 let OPS = OPS_SIN;
+// Deslizamiento por operación, en puntos porcentuales; se descuenta en toda simulación de cartera.
+const SLIP = tiene(D.slippage) ? D.slippage : 0.08;
 const PALABRA = ["cero", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
 // Historia fija de la selección: los exports originales y cuántos eran de Bybit.
 const EXPORTS_ORIGINALES = 70, DE_BYBIT = 5;
@@ -570,33 +584,57 @@ for (const s of SIMBOLOS) {
 const CON_EXPORT = SIMBOLOS.filter((s) => EXP[s]);
 // El t que decide: el descontado del export si existe, si no el simulado.
 const tDecide = (s) => EXP[s] && tiene(EXP[s].td) ? EXP[s].td : D.pares[s].t;
-const vigente = (s) => EXP[s] && tiene(EXP[s].td) && EXP[s].td >= U.alto && EXP[s].nef >= U.muestra;
 function estado(s) {
-  if (pool.has(s)) return ["pool", "en cartera"];
+  // El t es solo un diagnóstico: describe el par, no decide si entra en la cartera.
+  if (pool.has(s)) return ["pool", "en vivo hoy"];
   const t = tDecide(s);
-  if (t >= U.alto) return EXP[s] && EXP[s].nef < U.muestra ? ["chica", "muestra chica"] : ["cand", "candidato"];
-  if (t > U.bajo) return ["vig", "en la banda"];
-  return ["no", "sin ventaja"];
+  if (t >= U.alto) return EXP[s] && EXP[s].nef < U.muestra ? ["chica", "muestra chica"] : ["cand", "t alto"];
+  if (t > U.bajo) return ["vig", "t intermedio"];
+  return ["no", "t bajo"];
 }
 const RANGO = { pool: 0, cand: 1, chica: 2, vig: 3, no: 4 };
 
 /* --- encabezado --- */
-const enCartera = (D.pool || []).map(corto);
+const FILT_OPS = FILTRO ? FILTRO.ops : {};
+const CON_FILTRO = SIMBOLOS.filter((s) => EXP[s] && FILT_OPS[s] && FILT_OPS[s].length > 1);
+// Destino: todos los pares con operaciones filtradas (sin filtro cargado, todos los que tienen export).
+const DESTINO = (FILTRO ? CON_FILTRO : CON_EXPORT).slice();
+// Transición: los 20 más líquidos mientras TradingView mande las señales (20 alertas activas),
+// salteando los que casi no operan con el filtro: un par que dispara 0,3 veces por mes (BTC, ETC)
+// ocupa una alerta en vano. La actividad se mide en los últimos 24 meses de operaciones filtradas.
+const N_TRANSICION = 20, ACTIVIDAD_MIN = 0.5, VENTANA_MESES = 24, MES_MIN = 43800;
+const LIQ = (s) => D.pares[s].liquidez;
+const HAY_LIQUIDEZ = DESTINO.some((s) => tiene(LIQ(s)));
+const FIN_OPS = Object.values(FILT_OPS).reduce((m, ops) => ops.reduce((a, o) => Math.max(a, o[0]), m), 0);
+const actividad = (s) => {
+  const [y, m] = (D.pares[s].desde || "2000-01").split("-").map(Number);
+  const desde = Math.max(FIN_OPS - VENTANA_MESES * MES_MIN, Date.UTC(y, m - 1, 1) / 60000);
+  const n = (FILT_OPS[s] || []).filter((o) => o[0] >= desde).length;
+  return n / Math.max(3, (FIN_OPS - desde) / MES_MIN);
+};
+const ACTIVO = (s) => !FILTRO || actividad(s) >= ACTIVIDAD_MIN;
+const TRANSICION = HAY_LIQUIDEZ
+  ? DESTINO.filter((s) => tiene(LIQ(s)) && ACTIVO(s)).sort((a, b) => LIQ(b) - LIQ(a)).slice(0, N_TRANSICION) : [];
 $("lede").innerHTML = `Una estrategia de divergencias de RSI en 4 horas, probada en ${EXPORTS_ORIGINALES} pares. `
-  + `Cada mes se vuelve a medir cada par contra velas reales, y la cartera queda con los que conservan ventaja`
-  + (enCartera.length ? `: <b>${lista(enCartera)}</b>.` : ".");
+  + `El destino es operar <b>${DESTINO.length} pares</b> con el filtro de estiramiento, 5% de margen por operación y sin apalancamiento. `
+  + (HAY_LIQUIDEZ
+    ? `Mientras TradingView mande las señales, la transición es una cartera de los <b>${TRANSICION.length} pares más líquidos</b> que operan seguido con el filtro, al 10% de margen, que es lo que permiten las alertas; `
+    : "Mientras TradingView mande las señales, la cartera tiene que caber en las alertas activas; ")
+  + "cuando las señales las genere el VPS, la cartera puede crecer al destino.";
 const medidos = CON_EXPORT.map((s) => EXP[s].medido).filter(Boolean).sort();
+const SALUD = D.salud || null;
+const ESTADO_SALUD = { en_linea: "en línea", vigilar: "vigilar", alerta: "alerta" };
 $("facts").innerHTML = [
-  [pool.size, "en la cartera"],
-  [SIMBOLOS.length, "pares monitoreados"],
-  [CON_EXPORT.length, "con export a 5 minutos"],
-  [(D.alertas || []).length, (D.alertas || []).length === 1 ? "aviso este mes" : "avisos este mes"],
+  [DESTINO.length, "pares en el destino"],
+  [HAY_LIQUIDEZ ? TRANSICION.length : "—", "pares en la transición"],
+  ["5%", "margen por operación"],
+  [pct(SLIP, 2), "deslizamiento por operación"],
+  [SALUD ? (ESTADO_SALUD[SALUD.estado] || SALUD.estado) : "—", "salud de la estrategia"],
   [D.generado ? esFecha(D.generado) : "—", "última corrida mensual"]
 ].map(([b, s]) => `<div class="fact"><b>${b}</b><span>${s}</span></div>`).join("");
-$("i-persist").textContent = PALABRA[U.persistencia] || U.persistencia;
-$("i-bajo").textContent = coma(U.bajo, 1);
-$("i-alto").textContent = coma(U.alto, 1);
-$("i-muestra").textContent = U.muestra;
+$("i-slip").textContent = coma(SLIP, 2) + "%";
+$("i-slip2").textContent = coma(SLIP, 2) + "%";
+$("slip-note").innerHTML = `Todas las operaciones de esta cartera descuentan ${coma(SLIP, 2)}% de deslizamiento por operación, medido en el VPS sobre 3 pares líquidos; en pares chicos puede costar más.`;
 
 /* --- botones (i) --- */
 document.querySelectorAll(".info").forEach((b) => b.addEventListener("click", () => {
@@ -606,19 +644,42 @@ document.querySelectorAll(".info").forEach((b) => b.addEventListener("click", ()
   b.setAttribute("aria-expanded", String(abrir));
 }));
 
-/* --- avisos --- */
+/* --- salud de la estrategia --- */
 (() => {
-  const av = D.alertas || [];
-  $("avisos-titulo").textContent = av.length
-    ? (av.length === 1 ? "Un par para revisar" : `${av.length} pares para revisar`)
-    : "Sin cambios";
-  const ETIQUETA = { quitar: "Sacar", agregar: "Sumar", corroborar: "Exportar y mirar", observar: "En observación" };
-  $("avisos").innerHTML = av.length ? av.map((a) => `<div class="aviso ${a.accion}">
-      <span class="que">${ETIQUETA[a.accion] || a.accion}</span>
-      <span class="par">${corto(a.par)}</span>
-      <span class="por">${a.por.charAt(0).toUpperCase() + a.por.slice(1)}</span>
-    </div>`).join("")
-    : `<div class="calma">Ningún par sostuvo un cruce del umbral durante dos lecturas seguidas. La cartera queda como está.</div>`;
+  const caja = $("salud");
+  if (!SALUD) {
+    caja.innerHTML = '<div class="calma">Todavía sin control de salud: se calcula en la próxima corrida mensual.</div>';
+    return;
+  }
+  const mas = (v, d) => (tiene(v) && v > 0 ? "+" : "") + coma(v, d === undefined ? 2 : d);
+  const tono = SALUD.estado === "alerta" ? "alerta" : SALUD.estado === "vigilar" ? "vigilar" : "calm";
+  const esp = SALUD.esperado || {};
+  // Los últimos 12 meses: la ventana y el semestre anterior, para comparar.
+  const hist = (SALUD.historia || []).slice(-12);
+  const maxAbs = Math.max(0.1, Math.abs(esp.media || 0) * 2, ...hist.map((h) => Math.abs(h.media)));
+  const filas = hist.map((h) => {
+    const ancho = Math.min(50, 50 * Math.abs(h.media) / maxAbs).toFixed(1);
+    const enVentana = SALUD.desde && h.m >= SALUD.desde && (!SALUD.hasta || h.m <= SALUD.hasta);
+    return `<tr class="${enVentana ? "hl" : ""}"><td>${esMes(h.m)}</td><td>${h.n}</td><td>${pct(h.aciertos)}</td>
+      <td>${mas(h.media)}%</td>
+      <td style="text-align:left;padding-left:1.25rem"><span class="barra" role="img" aria-label="media del mes ${mas(h.media)}%"><i class="${h.media >= 0 ? "mas" : "menos"}" style="width:${ancho}%"></i></span></td></tr>`;
+  }).join("");
+  const por = SALUD.por ? SALUD.por.charAt(0).toUpperCase() + SALUD.por.slice(1) : "";
+  caja.innerHTML = `<div class="panel" style="display:flex;flex-direction:column;gap:1rem">
+      <div class="callout ${tono}"><div class="eyebrow">Estado: ${ESTADO_SALUD[SALUD.estado] || SALUD.estado}</div><p>${por}</p></div>
+      <div class="salud-medidas">
+        <div><span class="que">Aciertos</span><b>${pct(SALUD.aciertos)}</b>
+          <span class="ref">esperado ${pct(esp.aciertos)} · equilibrio ${pct(SALUD.equilibrio)}</span></div>
+        <div><span class="que">Media por operación, neta</span><b>${mas(SALUD.media)}%</b>
+          <span class="ref">esperado ${mas(esp.media)}%, neta de deslizamiento</span></div>
+        <div><span class="que">Operaciones</span><b>${SALUD.n}</b>
+          <span class="ref">${SALUD.desde ? esMes(SALUD.desde) : "—"} a ${SALUD.hasta ? esMes(SALUD.hasta) : "—"} · ${SALUD.ventana_meses} meses</span></div>
+      </div>
+      ${hist.length ? `<div class="scroller"><table style="width:auto;min-width:min(100%,34rem)">
+        <thead><tr><th>mes</th><th>ops</th><th>aciertos</th><th>media</th><th></th></tr></thead>
+        <tbody>${filas}</tbody></table></div>
+        <p class="note">Últimos 12 meses, todos los pares con el filtro. Las filas resaltadas son la ventana que se compara con lo esperado.</p>` : ""}
+    </div>`;
 })();
 
 /* --- tabla de todos los pares --- */
@@ -745,30 +806,39 @@ function pintarTabla() {
 pintarTabla();
 
 /* --- armador de cartera --- */
-const FRACCIONES = [20, 25, 30, 40, 50];
+const FRACCIONES = [3, 5, 10, 15, 20];
 const grupo = (s) => !tiene(EXP[s].t) || EXP[s].t < U.umbral ? "sin" : EXP[s].dos ? "dos" : "ciclo";
-const ELEGIBLES = CON_EXPORT.slice().sort((a, b) => tDecide(b) - tDecide(a));
+// Los pares se ordenan por liquidez si la hay, y si no por nombre: el t no ordena la cartera.
+const liq = (s) => tiene(LIQ(s)) ? LIQ(s) : -1;
+const ELEGIBLES = CON_EXPORT.slice().sort((a, b) => HAY_LIQUIDEZ ? liq(b) - liq(a) || a.localeCompare(b) : a.localeCompare(b));
+// Cada cartera rápida: id, texto, pares, si prende el filtro y el margen que pone (null deja el actual).
+// La transición va al 10%: con 20 pares nunca hubo más de 10 posiciones abiertas, así que no pierde
+// señales y el MAR es el mismo que al 5%; el destino vuelve al 5%, porque con 64 pares el 10% sí pierde.
 const PRESETS = [
-  ["vigente", "La cartera vigente", ELEGIBLES.filter((s) => pool.has(s))],
-  ["td", `t descontado ≥ ${coma(U.umbral, 0)}`, ELEGIBLES.filter((s) => tiene(EXP[s].td) && EXP[s].td >= U.umbral)],
-  ["t", `t ≥ ${coma(U.umbral, 0)} con toda la historia`, ELEGIBLES.filter((s) => grupo(s) !== "sin")],
-  ["ninguno", "Ninguno", []]
+  ["destino", "Destino: todos", ELEGIBLES.filter((s) => DESTINO.includes(s)), !!FILTRO, 5],
+  ...(TRANSICION.length ? [["transicion", `Transición: ${TRANSICION.length} líquidos activos`, ELEGIBLES.filter((s) => TRANSICION.includes(s)), !!FILTRO, 10]] : []),
+  ["vivo", "En vivo hoy", ELEGIBLES.filter((s) => pool.has(s)), null, null],
+  ["ninguno", "Ninguno", [], null, null]
 ];
-const CLAVE = "vigentes.seleccion";
+// Claves nuevas: las elecciones guardadas antes (30% de margen, 3 pares) no pisan el nuevo punto de partida.
+const CLAVE = "vigentes2.seleccion";
 let seleccion = new Set(PRESETS[0][2]);
-let margen = 30, apal = 1, ventana = "full", verSin = false, baldes = false, filtro = false;
+let margen = 5, apal = 1, ventana = "full", baldes = false, filtro = !!FILTRO;
 try {
   const guardada = JSON.parse(localStorage.getItem(CLAVE) || "null");
   if (Array.isArray(guardada)) seleccion = new Set(guardada.filter((s) => EXP[s]));
-  const m = parseInt(localStorage.getItem("vigentes.margen"), 10);
+  const m = parseInt(localStorage.getItem("vigentes2.margen"), 10);
   if (FRACCIONES.includes(m)) margen = m;
-  if (localStorage.getItem("vigentes.apal") === "2") apal = 2;
-} catch (e) { /* sin almacenamiento: la cartera vigente, 30% y sin apalancamiento */ }
+  if (localStorage.getItem("vigentes2.apal") === "2") apal = 2;
+  const fl = localStorage.getItem("vigentes2.filtro");
+  if (FILTRO && (fl === "1" || fl === "0")) filtro = fl === "1";
+} catch (e) { /* sin almacenamiento: el destino, filtro, 5% y sin apalancamiento */ }
 const guardar = () => {
   try {
     localStorage.setItem(CLAVE, JSON.stringify(Array.from(seleccion)));
-    localStorage.setItem("vigentes.margen", String(margen));
-    localStorage.setItem("vigentes.apal", String(apal));
+    localStorage.setItem("vigentes2.margen", String(margen));
+    localStorage.setItem("vigentes2.apal", String(apal));
+    localStorage.setItem("vigentes2.filtro", filtro ? "1" : "0");
   } catch (e) { /* nada */ }
 };
 
@@ -777,20 +847,20 @@ function pintarSelector() {
     const igual = xs.length === seleccion.size && xs.every((s) => seleccion.has(s));
     return `<button type="button" class="btnp" data-preset="${id}" aria-pressed="${igual}">${txt}${id === "ninguno" ? "" : ` <span class="mono">(${xs.length})</span>`}</button>`;
   }).join("");
-  const chip = (s) => `<button type="button" class="chip" data-par="${s}" aria-pressed="${seleccion.has(s)}" title="t descontado ${num(EXP[s].td)}">${corto(s)}<span class="tv">t ${num(EXP[s].td)}</span></button>`;
-  const grupos = [["dos", "Dos ciclos"], ["ciclo", "Ciclo único"], ["sin", "Sin ventaja"]];
+  const mm = (v) => v >= 1e9 ? coma(v / 1e9, 1) + " mil M" : coma(v / 1e6, 0) + " M";
+  const chip = (s) => `<button type="button" class="chip" data-par="${s}" aria-pressed="${seleccion.has(s)}" title="${tiene(LIQ(s)) ? "Volumen diario medio: " + mm(LIQ(s)) + " USDT" : corto(s)}">${corto(s)}${tiene(LIQ(s)) ? `<span class="tv">${mm(LIQ(s))}</span>` : ""}</button>`;
+  const grupos = [["dos", "Dos ciclos"], ["ciclo", "Ciclo único"]];
+  const ciclo = (s) => EXP[s].dos ? "dos" : "ciclo";
   $("chips").innerHTML = grupos.map(([g, titulo]) => {
-    const xs = ELEGIBLES.filter((s) => grupo(s) === g);
+    const xs = ELEGIBLES.filter((s) => ciclo(s) === g);
     if (!xs.length) return "";
-    // Los sin ventaja son la mayoría: se pliegan, salvo los que ya están elegidos.
-    const visibles = g === "sin" && !verSin ? xs.filter((s) => seleccion.has(s)) : xs;
-    const resto = xs.length - visibles.length;
-    return `<div class="fila-chips"><span class="grupo">${titulo}</span><div class="chips">${visibles.map(chip).join("")}`
-      + (g === "sin" ? `<button type="button" class="mas" id="ver-sin" aria-expanded="${verSin}">${verSin ? "ocultar" : `mostrar ${resto}`}</button>` : "")
-      + `</div></div>`;
+    return `<div class="fila-chips"><span class="grupo">${titulo}</span><div class="chips">${xs.map(chip).join("")}</div></div>`;
   }).join("");
   $("presets").querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => {
-    seleccion = new Set(PRESETS.find((p) => p[0] === b.dataset.preset)[2]);
+    const p = PRESETS.find((q) => q[0] === b.dataset.preset);
+    seleccion = new Set(p[2]);
+    if (p[3] !== null) filtro = p[3];
+    if (p[4] !== null) { margen = p[4]; pintarControles(); }
     cambio_();
   }));
   $("chips").querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
@@ -798,8 +868,6 @@ function pintarSelector() {
     if (seleccion.has(s)) seleccion.delete(s); else seleccion.add(s);
     cambio_();
   }));
-  const ver = $("ver-sin");
-  if (ver) ver.addEventListener("click", () => { verSin = !verSin; pintarSelector(); });
 }
 function pintarControles() {
   $("controles").innerHTML = `<div class="fila-chips">
@@ -824,7 +892,7 @@ function pintarControles() {
 function elegidos() { return ELEGIBLES.filter((s) => seleccion.has(s)); }
 function operaciones(pares, desde) {
   const out = [];
-  for (const s of pares) for (const [e, x, r] of OPS[s]) if (desde === null || e >= desde) out.push({ k: s, e: e, x: x, r: r });
+  for (const s of pares) for (const [e, x, r] of OPS[s]) if (desde === null || e >= desde) out.push({ k: s, e: e, x: x, r: r - SLIP });
   return out;
 }
 const primeraEntrada = (s) => OPS[s][0][0];
@@ -865,7 +933,7 @@ function curva(meses, pares, otra) {
     .filter((a) => idx[a.m] !== undefined && idx[a.m] > 0).map((a) => {
       const px = X(idx[a.m]);
       return `<line x1="${px.toFixed(1)}" y1="${M.t}" x2="${px.toFixed(1)}" y2="${H - M.b}" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="2 4" opacity=".65"/>
-        <text x="${(px + 4).toFixed(1)}" y="${M.t + 11}" fill="var(--ink-3)" font-size="10" font-family="IBM Plex Mono, monospace">${a.p}</text>`;
+        ${pares.length <= 8 ? `<text x="${(px + 4).toFixed(1)}" y="${M.t + 11}" fill="var(--ink-3)" font-size="10" font-family="IBM Plex Mono, monospace">${a.p}</text>` : ""}`;
     }).join("");
   const linea = (serie) => serie.map((m, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(m.e).toFixed(1)).join(" ");
   puntos = { xs: meses.map((m, i) => X(i)), yp: meses.map((m) => Y(m.e)), yb: otra ? otra.map((m) => Y(m.e)) : null,
@@ -1078,7 +1146,7 @@ const MENSUAL = new Map();
 function mensualSolo(s) {
   if (!MENSUAL.has(s)) {
     const m = new Map();
-    for (const [e, , r] of OPS[s]) { const k = SimPool.mes(e); m.set(k, (m.get(k) || 0) + r); }
+    for (const [e, , r] of OPS[s]) { const k = SimPool.mes(e); m.set(k, (m.get(k) || 0) + r - SLIP); }
     MENSUAL.set(s, m);
   }
   return MENSUAL.get(s);
@@ -1152,27 +1220,22 @@ function poolPorDentro(pares, f, lev) {
 function aviso(pares, completa, juntos, ventanaCorta) {
   const caja = $("aviso-seleccion");
   const ciclo = pares.filter((s) => grupo(s) === "ciclo").map(corto);
-  const sin = pares.filter((s) => grupo(s) === "sin").map(corto);
-  const apagados = pares.filter((s) => grupo(s) !== "sin" && tiene(EXP[s].td) && EXP[s].td < U.umbral).map(corto);
-  const chicos = pares.filter((s) => EXP[s].nef < U.muestra).map(corto);
   const partes = [];
+  if (pares.length > N_TRANSICION) partes.push(`Esta cartera tiene ${pares.length} pares y las alertas de TradingView permiten ${N_TRANSICION} activas: solo se puede operar completa cuando el VPS genere las señales.`);
   if (ciclo.length) partes.push(`<b>${lista(ciclo)}</b> ${ciclo.length === 1 ? "cotiza" : "cotizan"} desde 2024 y no ${ciclo.length === 1 ? "atravesó" : "atravesaron"} el mercado bajista de 2022.`
     + (juntos && ventanaCorta ? ` Desde que cotizan todos, la cartera rinde ${pct(juntos.cagr, 0)} anual contra ${pct(completa.cagr, 0)} con toda la historia: es una ventana corta y favorable.` : ""));
-  if (sin.length) partes.push(`<b>${lista(sin)}</b> no ${sin.length === 1 ? "pasa" : "pasan"} el corte de t = ${coma(U.umbral, 0)}: su resultado no se distingue de la suerte.`);
-  if (apagados.length) partes.push(`<b>${lista(apagados)}</b> ${apagados.length === 1 ? "pasa" : "pasan"} el corte con toda su historia, pero su t descontado queda por debajo de ${coma(U.umbral, 0)}: la ventaja reciente se apagó.`);
-  if (chicos.length) partes.push(`<b>${lista(chicos)}</b> ${chicos.length === 1 ? "tiene" : "tienen"} menos de ${U.muestra} operaciones efectivas.`);
   if (partes.length) {
     caja.className = "callout";
     caja.innerHTML = `<div class="eyebrow">Cuidado con esta selección</div><p>${partes.join(" ")}</p>`;
   } else {
     caja.className = "callout calm";
-    caja.innerHTML = `<div class="eyebrow">Sobre esta selección</div><p>Todos los pares elegidos atravesaron más de un ciclo de mercado, conservan ventaja reciente y tienen muestra suficiente. Mirá la concentración antes de dimensionar.</p>`;
+    caja.innerHTML = `<div class="eyebrow">Sobre esta selección</div><p>Todos los pares elegidos atravesaron más de un ciclo de mercado y la cartera cabe en las alertas actuales. Mirá la concentración antes de dimensionar.</p>`;
   }
 }
 
 function cambio_() { guardar(); pintarSelector(); recalcular(); }
 function recalcular() {
-  OPS = filtro ? FILTRO.ops : OPS_SIN;
+  OPS = filtro && FILTRO ? FILTRO.ops : OPS_SIN;
   MENSUAL.clear();
   const todos = elegidos();
   const pares = todos.filter((s) => OPS[s] && OPS[s].length > 1);
@@ -1208,8 +1271,9 @@ function recalcular() {
   const meses = SimPool.monthly(uno);
   const inicio = SimPool.mes(comun);
   const config = `Margen ${margen}%, ${apal === 2 ? "con 2x" : "sin apalancamiento"}`
-    + (filtro ? `, con filtro de estiramiento ${FILTRO.estiramiento}%` : "");
-  escalaMensual = Math.max(5, Math.round(15 * margen * apal / 30));
+    + (filtro ? `, con filtro de estiramiento ${FILTRO.estiramiento}%` : ", sin filtro")
+    + `, neto de ${coma(SLIP, 2)}% de deslizamiento`;
+  escalaMensual = Math.max(3, Math.round(15 * margen * apal / 30));
   $("hm-min").textContent = "−" + escalaMensual + "%";
   $("hm-max").textContent = "+" + escalaMensual + "%";
   $("resumen").innerHTML = `<b>${pares.length} ${pares.length === 1 ? "par" : "pares"}</b>: ${pares.map(corto).join(", ")} · `
@@ -1261,10 +1325,10 @@ if (FILTRO) {
   $("seg-filtro").hidden = false;
   $("btn-filtro").textContent = `Filtro ${FILTRO.estiramiento}%`;
   $("i-filtro").hidden = false;
-  $("i-filtro").innerHTML = `<b>Filtro ${FILTRO.estiramiento}%</b> arma la cartera con los exports de la estrategia que solo toma `
+  $("i-filtro").innerHTML = `<b>Filtro ${FILTRO.estiramiento}%</b> arma la cartera con las operaciones de la estrategia que solo toma `
     + `las señales con el precio a más de ${FILTRO.estiramiento}% de su media de 300 velas, en contra de la señal. `
-    + "Opera bastante menos, pero cada operación rinde más. Cambia todo el análisis de la cartera, de la curva a las correlaciones; "
-    + "la tabla de pares y los avisos siguen midiendo la estrategia sin filtro.";
+    + "Opera bastante menos, pero cada operación rinde más, y es como se usa la estrategia. Apagarlo muestra la estrategia sin filtro: cambia todo el análisis de la cartera, "
+    + "de la curva a las correlaciones. La tabla de pares siempre mide la estrategia sin filtro.";
   $("btn-filtro").addEventListener("click", () => { filtro = !filtro; recalcular(); });
 }
 pintarSelector();
@@ -1276,32 +1340,34 @@ recalcular();
   const nOps = CON_EXPORT.reduce((a, s) => a + EXP[s].n, 0);
   $("i-nops").textContent = nOps.toLocaleString("es-AR");
   const conT = CON_EXPORT.filter((s) => grupo(s) !== "sin");
-  const vigentes = CON_EXPORT.filter(vigente);
   const pasos = [
     [EXPORTS_ORIGINALES, "backtests", "Uno por par, exportados del Strategy Tester."],
     [SIMBOLOS.length, "en Binance", `${PALABRA[DE_BYBIT]} eran de Bybit: evaluados aparte, ninguno llega a t = 2.`.replace(/^./, (c) => c.toUpperCase())],
     [CON_EXPORT.length, "a 5 minutos", "Medidos con su export y velas reales de 5 minutos."],
-    [conT.length, `con t ≥ ${coma(U.umbral, 0)}`, "Ganancia por operación que no se explica por azar, con toda su historia."],
-    [vigentes.length, "vigentes", `t descontado ≥ ${coma(U.alto, 1)} con ${U.muestra} operaciones efectivas o más.`],
-    [pool.size, "en la cartera", "Entran y salen por aviso, con dos lecturas seguidas."]
+    [DESTINO.length, "destino", FILTRO ? `Todos los pares con operaciones con el filtro de ${FILTRO.estiramiento}%.` : "Todos los pares con export."],
+    [HAY_LIQUIDEZ ? TRANSICION.length : "—", "transición", FILTRO
+      ? `Los más líquidos con al menos ${coma(ACTIVIDAD_MIN, 1)} operaciones por mes con el filtro, hasta las ${N_TRANSICION} alertas de TradingView.`
+      : `Los más líquidos, hasta las ${N_TRANSICION} alertas de TradingView.`],
+    [pool.size, "en vivo hoy", "Lo que opera hoy; se cambia a mano."]
   ];
   $("funnel").innerHTML = pasos.map(([b, w, y], i) =>
     `<div class="step${i === pasos.length - 1 ? " last" : ""}"><b>${b}</b><span class="what">${w}</span><span class="why">${y}</span></div>`).join("");
   // Probabilidad de que un par sin ventaja pase t > 2 por azar (normal, una cola).
   const esperado = CON_EXPORT.length * 0.02275;
-  $("ruido").innerHTML = `<div class="eyebrow">El problema de mirar muchos pares</div><p>Entre ${CON_EXPORT.length} pares sin ninguna ventaja, `
+  $("ruido").innerHTML = `<div class="eyebrow">Por qué no se elige por t</div><p>Entre ${CON_EXPORT.length} pares sin ninguna ventaja, `
     + `un corte en t &gt; 2 dejaría pasar alrededor de <b>${coma(esperado, 1)}</b> por puro azar. Lo pasan ${conT.length}, así que algunos `
-    + "pueden ser ruido, y estos datos no dicen cuáles. Por eso la decisión pide además una ventaja que siga viva pesando lo reciente, una muestra suficiente y, cuando se puede, historia en más de un ciclo de mercado.</p>";
+    + "pueden ser ruido, y estos datos no dicen cuáles. Además, elegir por t en 2022-2024 y medir desde 2025 da una correlación de rangos cercana a cero: "
+    + "el t ordena lo que ya pasó, no lo que viene. Por eso la cartera no elige: toma todos los pares con el filtro y, para la transición, limita la cantidad por liquidez, salteando los que casi no operan.</p>";
   const limites = [
     ["5 minutos no es la realidad", "Cada resolución más fina es más pesimista: de 30 a 5 minutos se perdió entre 10% y 39% del total según el par, y nada indica que la caída termine ahí."],
-    ["Deslizamiento sin modelar", "Todo stop se ejecuta a su precio exacto. Es el supuesto que más pesa."],
-    ["Nada es fuera de muestra", "El stop, el trailing y su activación salieron de una búsqueda sobre estos mismos datos."],
+    ["Deslizamiento medido en pocos pares", `Se descuenta ${coma(SLIP, 2)}% por operación, medido en el VPS sobre 3 pares líquidos. En pares chicos puede costar más, y ahí el resultado sería peor.`],
+    ["El umbral del filtro se vio con todos los datos", "El stop, el trailing y su activación salieron de una búsqueda sobre estos mismos datos, y el 25% del filtro se eligió mirando todo. Sí hubo pruebas fuera de muestra: el filtro se sostuvo en 2022-2024 y en 2025 en adelante, y elegir pares por t no persiste. No es una garantía."],
     ["Ventaja vigente no es garantía", "Es una lectura que se repite cada mes: un par puede salir y otro entrar."],
     ["Liquidación con 2x", "El stop está en −5% y liquidar pide cerca de −50%; el riesgo real es un hueco de precio que saltee el stop con el capital comprometido."]
   ];
   $("limites").innerHTML = limites.map(([h, p]) => `<div class="mini"><h3>${h}</h3><p>${p}</p></div>`).join("");
   $("pie").textContent = `Última corrida mensual: ${D.generado ? esFecha(D.generado) : "—"}`
     + (medidos.length ? ` · export más reciente: ${esFecha(medidos[medidos.length - 1])}` : "")
-    + ` · salidas a ${D.tf} · cartera: ${enCartera.join(", ") || "sin definir"}`;
+    + ` · salidas a ${D.tf} · en vivo: ${(D.pool || []).map(corto).join(", ") || "sin definir"}`;
 })();
 </script>

@@ -1,4 +1,4 @@
-"""Recalcula el estado de cada par y avisa quién cruzó el umbral.
+"""Recalcula el estado de cada par y el control de salud de la estrategia.
 
 Pensado para correr una vez por mes. No necesita exports de TradingView: las
 entradas las genera senales.py y las salidas las resuelve el replay contra
@@ -12,14 +12,15 @@ TradingView, y ese faltante deja el t entre 0,1 y 0,7 más bajo según el par.
 Comparar una lectura de acá contra una del informe daría una alarma falsa;
 comparar las de acá entre meses, no. Ver README.md.
 
-El umbral tiene margen y memoria a propósito. Un corte seco en t = 2 haría
-entrar y salir pares por ruido de una sola operación, así que hace falta cruzar
-1,8 o 2,2 y sostenerlo dos lecturas seguidas.
+El t de cada par queda como diagnóstico: ya no decide quién entra o sale. Lo que
+se vigila es la estrategia entera con el filtro de estiramiento, neta de
+slippage, contra lo que se espera de ella (ver `salud`).
 
 Uso:
     python monitor/actualizar.py                  # todos los pares
     python monitor/actualizar.py AAVE SFP         # algunos
     python monitor/actualizar.py --reconstruir    # descarta la historia previa
+    python monitor/actualizar.py --solo-liquidez  # solo refresca el volumen de cada par
 """
 import collections
 import datetime
@@ -29,6 +30,7 @@ import math
 import os
 import statistics
 import sys
+import urllib.request
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
@@ -64,6 +66,17 @@ MEDIR_DESDE = datetime.datetime(2022, 1, 1, tzinfo=datetime.timezone.utc)
 UMBRAL = 2.0
 MARGEN_BAJO, MARGEN_ALTO = 1.8, 2.2
 PERSISTENCIA = 2                # lecturas seguidas del mismo lado para avisar
+#: Costo de ejecución por operación, en %: lo medido en el VPS del usuario.
+SLIPPAGE = 0.08
+#: Meses completos que mira el control de salud.
+SALUD_MESES = 6
+#: Lo que se espera de la estrategia con filtro, en la escala del simulador: el
+#: control de salud se calcula con las operaciones simuladas, y el simulador lee
+#: algo más bajo que los exports (+0,39% contra +0,43% por operación desde 2025)
+#: porque no reproduce las reentradas intravela. Comparar contra el número de los
+#: exports daría alarmas falsas. Simulador, 64 pares, filtro 25%, 2025 en
+#: adelante, neto de funding y de 0,08% de slippage: 2.498 operaciones.
+ESPERADO = dict(aciertos=67.4, media=0.39)
 #: Operaciones efectivas que tiene que tener un export para que el aviso diga
 #: sumar. Con 33 operaciones un t de 2,8 se sostiene en un puñado de ganadoras;
 #: con cinco a ocho operaciones por mes, 100 son entre uno y dos años de historia.
@@ -120,6 +133,7 @@ def datos_pagina(estado):
     filtradas = _ops_pagina(leer(registro_filtrado(ESTIRAMIENTO), {}))
     if filtradas:
         datos["filtro"] = dict(estiramiento=ESTIRAMIENTO, ops=filtradas)
+    datos["slippage"] = SLIPPAGE
     datos["umbral"] = dict(umbral=UMBRAL, bajo=MARGEN_BAJO, alto=MARGEN_ALTO,
                            muestra=MUESTRA_MINIMA, persistencia=PERSISTENCIA)
     return datos
@@ -164,119 +178,123 @@ def medir(sym, proveedor, hasta):
     """Simula el par entero y devuelve (estadisticas, operaciones)."""
     velas = proveedor.series(sym, simular.CHART_TF, INICIO, hasta).candles
     if len(velas) < simular.CALENTAMIENTO:
-        return None, []
+        return None, [], []
     fina = proveedor.series(sym, simular.FINE_TF, INICIO + PASO * simular.CALENTAMIENTO, hasta)
-    ops = [o for o in simular.operaciones(velas, fina) if o.entrada >= MEDIR_DESDE]
+    ops = _con_funding(simular.operaciones(velas, fina), proveedor, sym)
     if not ops:
-        return None, []
-    fee = estimate.funding_cost([_Adaptada(o.entrada, o.salida, o.largo) for o in ops],
-                                proveedor, sym)
-    for o, f in zip(ops, fee):
-        o.ret -= f
-    return estadisticas(ops), ops
+        return None, [], []
+    # La misma estrategia con el filtro de estiramiento, sobre las mismas velas:
+    # alimenta el control de salud, que mide la cartera que se opera, no la del t.
+    filtradas = _con_funding(simular.operaciones(
+        velas, fina, filtro=simular.estiramiento(velas, ESTIRAMIENTO)), proveedor, sym)
+    return estadisticas(ops), ops, filtradas
 
 
-def lado(t):
-    """Arriba, abajo, o en la banda donde no se decide nada."""
-    if t is None:
-        return None
-    if t >= MARGEN_ALTO:
-        return "arriba"
-    if t <= MARGEN_BAJO:
-        return "abajo"
-    return None
+def _con_funding(ops, proveedor, sym):
+    """Las operaciones desde MEDIR_DESDE, con el funding descontado del retorno."""
+    ops = [o for o in ops if o.entrada >= MEDIR_DESDE]
+    if ops:
+        fee = estimate.funding_cost([_Adaptada(o.entrada, o.salida, o.largo) for o in ops],
+                                    proveedor, sym)
+        for o, f in zip(ops, fee):
+            o.ret -= f
+    return ops
 
 
-#: Después de cuántos meses una corroboración deja de valer. Una estrategia de
-#: 4 horas suma entre cinco y ocho operaciones por par por mes, así que medio
-#: año es material nuevo suficiente como para volver a mirar.
-VENCE = 6
+def liquidez(sym):
+    """Volumen diario medio de los últimos 30 días, en USDT, o None si no se pudo leer.
 
-
-def _vieja(medido, ultimo_mes):
-    """¿La corroboración quedó atrás en el tiempo?"""
-    if not medido:
-        return True
-    a, m = int(medido[:4]), int(medido[5:7])
-    b, n = int(ultimo_mes[:4]), int(ultimo_mes[5:7])
-    return (b * 12 + n) - (a * 12 + m) >= VENCE
-
-
-def alertas(estado):
-    """Qué hacer con cada par, separando quién nomina de quién decide.
-
-    El simulador no puede decidir: su t corre entre 0,1 y 0,8 por debajo del
-    que produce un export, y la cartera se definió con exports. Lo que sí puede
-    es *nominar* — avisar que un par se movió lo suficiente como para que valga
-    la pena exportarlo y mirarlo en serio.
-
-    Así que hay dos clases de aviso:
-
-      corroborar   el simulado sostuvo un cruce que contradice a la cartera.
-                   Exportá ese par de TradingView y pasalo por corroborar.py.
-      quitar/agregar   ya hay un export reciente y dice lo mismo. Eso sí es
-                   una decisión, porque está en la escala del informe.
-      observar     el export pasa el corte para sumar, pero con menos de
-                   MUESTRA_MINIMA operaciones efectivas: se muestra, no se decide.
-
-    Un par que se sacó de pares.txt no avisa nada: su historia queda en el
-    estado, pero ya no se mide, y sus últimas lecturas pedirían agregarlo.
+    Sale de las velas diarias públicas de Binance Futures (quoteVolume). La
+    última vela es la del día en curso, incompleta, y se descarta para no
+    promediar medio día contra días enteros.
     """
-    pool = estado.get("pool", [])
-    vigentes = set(universo())
-    out = []
-    for sym, lecturas in sorted(estado.get("historia", {}).items()):
-        if sym not in vigentes:
-            continue
-        ultimas = lecturas[-PERSISTENCIA:]
-        if len(ultimas) < PERSISTENCIA:
-            continue
-        lados = [lado(x["t"]) for x in ultimas]
-        if lados[0] is None or len(set(lados)) != 1:
-            continue
-        actual, dentro = lados[0], sym in pool
-        corr = (estado.get("pares", {}).get(sym) or {}).get("corroborado")
-        fresca = corr and not _vieja(corr.get("medido"), ultimas[-1]["m"])
+    url = "https://fapi.binance.com/fapi/v1/klines?symbol=%s&interval=1d&limit=31" % sym
+    try:
+        with urllib.request.urlopen(url, timeout=15) as r:
+            velas = json.loads(r.read().decode("utf-8"))
+        volumenes = [float(v[7]) for v in velas[:-1]]
+        return round(sum(volumenes) / len(volumenes)) if volumenes else None
+    except Exception:
+        return None
 
-        if (actual == "abajo") != dentro:
-            continue                    # el simulado coincide con la cartera
-        if fresca:
-            # Decide el t descontado, no el acumulado: el acumulado tarda años
-            # en enterarse de que un par se apagó, y una ventana con corte duro
-            # miente al revés, castigando a los de historia larga por tener
-            # menos operaciones adentro.
-            td = corr.get("td")
-            if td is None:
-                td = corr["t"]
-            contexto = ("descontando la antigüedad queda en %.2f sobre %s operaciones "
-                        "efectivas, con el acumulado en %.2f" %
-                        (td, corr.get("n_ef", "?"), corr["t"]))
-            if dentro and td <= MARGEN_BAJO:
-                out.append(dict(par=sym, accion="quitar", t=td, fuente="export",
-                                desde=ultimas[0]["m"], meses=len(ultimas),
-                                por="el export lo confirma: %s." % contexto))
-            elif not dentro and td >= MARGEN_ALTO:
-                n_ef = corr.get("n_ef") or corr.get("n") or 0
-                if n_ef < MUESTRA_MINIMA:
-                    # Pasa el corte, pero sobre una muestra que todavía no alcanza
-                    # para decidir: se muestra sin la etiqueta de sumar.
-                    out.append(dict(par=sym, accion="observar", t=td, fuente="export",
-                                    desde=ultimas[0]["m"], meses=len(ultimas),
-                                    por="%s. Hacen falta %d operaciones efectivas para "
-                                        "sumarlo." % (contexto[0].upper() + contexto[1:],
-                                                      MUESTRA_MINIMA)))
-                else:
-                    out.append(dict(par=sym, accion="agregar", t=td, fuente="export",
-                                    desde=ultimas[0]["m"], meses=len(ultimas),
-                                    por="el export lo confirma: %s." % contexto))
-            continue                    # el export ya se pronunció
-        out.append(dict(par=sym, accion="corroborar", t=ultimas[-1]["t"], fuente="simulado",
-                        desde=ultimas[0]["m"], meses=len(ultimas),
-                        por="el simulado marca %.2f desde %s, %s la cartera. Exportalo de "
-                            "TradingView para medirlo en la escala del informe."
-                            % (ultimas[-1]["t"], ultimas[0]["m"],
-                               "estando en" if dentro else "estando afuera de")))
-    return out
+
+def _mes(entrada):
+    """'YYYY-MM' de una entrada que puede venir como datetime o como texto ISO."""
+    if isinstance(entrada, str):
+        return entrada[:7]
+    return entrada.strftime("%Y-%m")
+
+
+def _bloque(rets):
+    """Cantidad, % de aciertos y media de una lista de retornos netos."""
+    return dict(n=len(rets), aciertos=round(100.0 * sum(1 for x in rets if x > 0) / len(rets), 1),
+                media=round(statistics.mean(rets), 3))
+
+
+def salud(ops_por_par, ahora):
+    """Control de salud de la estrategia entera, no de cada par.
+
+    `ops_por_par` es {par: [(entrada, retorno), ...]} con la estrategia filtrada
+    y el funding ya descontado; acá se resta el slippage por operación. Se mira
+    la ventana de los últimos SALUD_MESES meses completos anteriores a `ahora`
+    y se la compara con lo esperado. Un solo par no dice nada (los aciertos
+    entre pares son ruido); la cartera junta sí.
+
+    Reglas: alerta si la media neta es <= 0; vigilar si cae más de dos errores
+    estándar por debajo de lo esperado; si no, en línea. Devuelve None si la
+    ventana no tiene operaciones suficientes para medir.
+    """
+    por_mes = collections.defaultdict(list)
+    for filas in ops_por_par.values():
+        for entrada, ret in filas:
+            por_mes[_mes(entrada)].append(ret - SLIPPAGE)
+
+    idx = ahora.year * 12 + ahora.month - 1
+    def etiqueta(i):
+        return "%04d-%02d" % (i // 12, i % 12 + 1)
+    ventana = [etiqueta(i) for i in range(idx - SALUD_MESES, idx)]
+    rets = [x for m in ventana for x in por_mes.get(m, [])]
+    if len(rets) < 2:
+        return None
+
+    b = _bloque(rets)
+    ganadas = [x for x in rets if x > 0]
+    perdidas = [-x for x in rets if x <= 0]
+    mg = statistics.mean(ganadas) if ganadas else 0.0
+    mp = statistics.mean(perdidas) if perdidas else 0.0
+    # Con ganancia media mg y pérdida media mp, el % de aciertos que deja la
+    # media en cero es mp / (mg + mp).
+    equilibrio = round(100.0 * mp / (mg + mp), 1) if (mg + mp) else 0.0
+    se = statistics.pstdev(rets) / math.sqrt(len(rets))
+    t = round((b["media"] - ESPERADO["media"]) / se, 2) if se else 0.0
+
+    # Coma decimal: la frase va tal cual a la página, que está en castellano.
+    def c(v, d=2, signo=True):
+        return ((("%+." if signo else "%.") + "%df" % d) % v).replace(".", ",") + "%"
+
+    if b["media"] <= 0:
+        estado = "alerta"
+        por = ("En los últimos %d meses la media por operación es %s con %d operaciones: la "
+               "estrategia no ganó en esta ventana. Ya pasó entre junio y noviembre de 2024 y se "
+               "recuperó, así que es para revisar, no para apagar sin mirar."
+               % (SALUD_MESES, c(b["media"]), b["n"]))
+    elif b["media"] < ESPERADO["media"] - 2 * se:
+        estado = "vigilar"
+        por = ("La media de los últimos %d meses es %s, por debajo de lo esperado (%s) más "
+               "allá del margen de azar (%s): conviene mirarla de cerca."
+               % (SALUD_MESES, c(b["media"]), c(ESPERADO["media"]), c(2 * se, signo=False)))
+    else:
+        estado = "en_linea"
+        por = ("La media de los últimos %d meses es %s con %s de aciertos sobre %d "
+               "operaciones, dentro de lo esperado (%s)."
+               % (SALUD_MESES, c(b["media"]), c(b["aciertos"], 1, False), b["n"],
+                  c(ESPERADO["media"])))
+
+    historia = [dict(m=m, **_bloque(por_mes[m])) for m in sorted(por_mes) if m < etiqueta(idx)]
+    return dict(ventana_meses=SALUD_MESES, desde=ventana[0], hasta=ventana[-1], n=b["n"],
+                aciertos=b["aciertos"], media=b["media"], equilibrio=equilibrio,
+                esperado=dict(ESPERADO), t_vs_esperado=t, estado=estado, por=por,
+                historia=historia)
 
 
 def main():
@@ -286,25 +304,37 @@ def main():
     sys.stdout.reconfigure(line_buffering=True)
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     reconstruir = "--reconstruir" in sys.argv
-    estado = dict(tf=simular.FINE_TF, generado=None, pares={}, historia={}, pool=[], alertas=[])
+    estado = dict(tf=simular.FINE_TF, generado=None, pares={}, historia={}, pool=[])
     if not reconstruir:
         estado.update(leer(ESTADO, {}))
+    estado.pop("alertas", None)     # los avisos por par los reemplazó el control de salud
     estado.setdefault("pool", [])
     estado.setdefault("historia", {})
     estado.setdefault("pares", {})
 
     todos = universo()
     elegidos = [a if a.endswith("USDT") else a + "USDT" for a in args] if args else todos
+    if "--solo-liquidez" in sys.argv:
+        for sym in elegidos:
+            valor = liquidez(sym)
+            print("%-14s %s" % (sym, "sin dato" if valor is None else "%.1f M USDT/dia" % (valor / 1e6)))
+            if valor is not None:
+                estado["pares"].setdefault(sym, {})["liquidez"] = valor
+        escribir(ESTADO, estado)
+        return
     ahora = datetime.datetime.now(datetime.timezone.utc)
     mes = ahora.strftime("%Y-%m")
     proveedor = candles.get_provider("binance")
     guardadas = leer(OPERACIONES, {}) if not reconstruir else {}
+    # Las operaciones con filtro van aparte, bajo su propia clave, para no pisar
+    # las de siempre: es un caché sin versión que nadie más lee.
+    filtradas = guardadas.setdefault("filtradas", {})
 
     print("monitoreo a %s | %d pares | %s\n" % (simular.FINE_TF, len(elegidos), mes))
     print("%-14s %5s %8s %7s %8s %7s %s" % ("par", "ops", "total", "t", "anual", "caida", "cambio"))
     for sym in elegidos:
         try:
-            st, ops = medir(sym, proveedor, ahora)
+            st, ops, ops_filtro = medir(sym, proveedor, ahora)
         except Exception as exc:
             print("%-14s ERROR %s: %s" % (sym, type(exc).__name__, exc))
             continue
@@ -321,12 +351,20 @@ def main():
         # vez. El registro no se pierde, pero el estado si.
         if anterior.get("corroborado"):
             estado["pares"][sym]["corroborado"] = anterior["corroborado"]
+        # La liquidez tampoco la calcula medir(): se refresca y, si Binance no
+        # contesta, queda la lectura anterior.
+        vol = liquidez(sym)
+        if vol is None:
+            vol = anterior.get("liquidez")
+        if vol is not None:
+            estado["pares"][sym]["liquidez"] = vol
         serie = estado["historia"].setdefault(sym, [])
         if serie and serie[-1]["m"] == mes:
             serie[-1] = dict(m=mes, t=st["t"], n=st["n"], total=st["total"])
         else:
             serie.append(dict(m=mes, t=st["t"], n=st["n"], total=st["total"]))
         guardadas[sym] = [o.fila() for o in ops]
+        filtradas[sym] = [o.fila() for o in ops_filtro]
         print("%-14s %5d %7.0f%% %7.2f %7.1f%% %6.1f%% %s" % (
             sym, st["n"], st["total"], st["t"],
             st["cagr"] if st["cagr"] is not None else float("nan"), st["mdd"],
@@ -335,15 +373,19 @@ def main():
         escribir(OPERACIONES, guardadas)
 
     estado["generado"] = ahora.strftime("%Y-%m-%d")
-    estado["alertas"] = alertas(estado)
+    # Salud de la estrategia con filtro sobre todos los pares guardados, no
+    # solo los de esta corrida.
+    control = salud({s: [(f[0], f[2]) for f in filas] for s, filas in filtradas.items()}, ahora)
+    if control:
+        estado["salud"] = control
     escribir(ESTADO, estado)
     escribir(OPERACIONES, guardadas)
 
     print("\npool actual: %s" % (", ".join(estado["pool"]) or "sin definir (editar estado.json)"))
-    if not estado["alertas"]:
-        print("sin cambios que avisar")
-    for a in estado["alertas"]:
-        print("  %-11s %-12s %s" % (a["accion"].upper(), a["par"], a["por"]))
+    if control:
+        print("salud: %s | %s" % (control["estado"].upper(), control["por"]))
+    else:
+        print("salud: sin operaciones suficientes en la ventana")
     print("\npagina actualizada: %s" % render(estado))
 
 

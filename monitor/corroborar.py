@@ -29,7 +29,7 @@ Uso:
 
 Con --estiramiento=N los exports son de la estrategia con el filtro de
 estiramiento en N%. Van a un registro aparte (corroboradas_estN.json) que la
-página usa para la curva "Filtro N%"; no tocan el t ni los avisos, que siguen
+página usa para la curva "Filtro N%"; no tocan el t, que sigue
 midiendo la estrategia sin filtro.
 """
 import csv
@@ -313,11 +313,8 @@ def main():
     if estiramiento is not None:
         print("\npágina actualizada: %s" % actualizar.render(estado))
         return
-    estado["alertas"] = actualizar.alertas(estado)
     actualizar.escribir(actualizar.ESTADO, estado)
     print("\npágina actualizada: %s" % actualizar.render(estado))
-    for a in estado["alertas"]:
-        print("  %-11s %-12s %s" % (a["accion"].upper(), a["par"], a["por"]))
 
 
 if __name__ == "__main__":
