@@ -47,6 +47,9 @@ ESTADO = os.path.join(AQUI, "estado.json")
 OPERACIONES = os.path.join(AQUI, "operaciones.json")
 PLANTILLA = os.path.join(AQUI, "plantilla.html")
 REGISTRO = os.path.join(AQUI, "corroboradas.json")    # lo escribe corroborar.py
+#: Estiramiento de la versión filtrada que la página compara con la de siempre:
+#: precio a más de este % de la SMA 300, en contra de la señal.
+ESTIRAMIENTO = 25
 PAGINA = os.path.join(RAIZ, "informe", "monitor.html")
 INICIO = datetime.datetime(2021, 9, 1, tzinfo=datetime.timezone.utc)
 #: Desde cuándo cuentan las operaciones. Las velas anteriores son calentamiento
@@ -90,6 +93,16 @@ def escribir(path, datos):
     json.dump(datos, io.open(path, "w", encoding="utf-8"), separators=(",", ":"))
 
 
+def registro_filtrado(estiramiento):
+    """Dónde guarda corroborar.py los exports con filtro de estiramiento."""
+    return os.path.join(AQUI, "corroboradas_est%d.json" % estiramiento)
+
+
+def _ops_pagina(registro):
+    return {sym: [[_minutos(o[0]), _minutos(o[1]), o[2]] for o in r["ops"]]
+            for sym, r in sorted(registro.get("pares", {}).items()) if r.get("ops")}
+
+
 def _minutos(iso):
     return int(datetime.datetime.fromisoformat(iso).timestamp() // 60)
 
@@ -103,9 +116,10 @@ def datos_pagina(estado):
     que se decide acá.
     """
     datos = dict(estado)
-    registro = leer(REGISTRO, {}).get("pares", {})
-    datos["ops"] = {sym: [[_minutos(o[0]), _minutos(o[1]), o[2]] for o in r["ops"]]
-                    for sym, r in sorted(registro.items()) if r.get("ops")}
+    datos["ops"] = _ops_pagina(leer(REGISTRO, {}))
+    filtradas = _ops_pagina(leer(registro_filtrado(ESTIRAMIENTO), {}))
+    if filtradas:
+        datos["filtro"] = dict(estiramiento=ESTIRAMIENTO, ops=filtradas)
     datos["umbral"] = dict(umbral=UMBRAL, bajo=MARGEN_BAJO, alto=MARGEN_ALTO,
                            muestra=MUESTRA_MINIMA, persistencia=PERSISTENCIA)
     return datos

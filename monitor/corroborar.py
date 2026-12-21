@@ -25,6 +25,12 @@ Uso:
     python monitor/corroborar.py
     python monitor/corroborar.py ruta/a/otra/carpeta
     python monitor/corroborar.py --rehacer     # descarta el registro previo
+    python monitor/corroborar.py --estiramiento=25 "backtest/SL 5.0 - Trailing 3.0 Offset 0.6 - Estiramiento 25"
+
+Con --estiramiento=N los exports son de la estrategia con el filtro de
+estiramiento en N%. Van a un registro aparte (corroboradas_estN.json) que la
+página usa para la curva "Filtro N%"; no tocan el t ni los avisos, que siguen
+midiendo la estrategia sin filtro.
 """
 import csv
 import datetime
@@ -59,7 +65,7 @@ VIDA_MEDIA = 24
 TOLERANCIA = 0.01               # pp de diferencia que se acepta al reencontrar una operación
 
 
-def huella():
+def huella(estiramiento=None):
     """Los parámetros con los que se midió. Mezclar lotes de estrategias distintas
     convertiría el registro en una suma de cosas que nunca existieron juntas."""
     salidas = []
@@ -68,8 +74,22 @@ def huella():
         # números —un nivel todavía en None— y ordenarlos mezclados explota.
         valores = [round(v, 4) for v in vars(r).values() if isinstance(v, (int, float))]
         salidas.append([r.name] + sorted(valores))
-    return dict(salidas=sorted(salidas), tf=simular.FINE_TF, comision=simular.COMISION,
-                desde=actualizar.MEDIR_DESDE.strftime("%Y-%m-%d"))
+    out = dict(salidas=sorted(salidas), tf=simular.FINE_TF, comision=simular.COMISION,
+               desde=actualizar.MEDIR_DESDE.strftime("%Y-%m-%d"))
+    if estiramiento is not None:
+        out["estiramiento"] = estiramiento
+    return out
+
+
+def opcion_estiramiento(argv):
+    """El N de --estiramiento=N, o None si no vino."""
+    for a in argv:
+        if a.startswith("--estiramiento="):
+            valor = a.split("=", 1)[1]
+            if not valor.isdigit() or not 0 < int(valor) < 100:
+                sys.exit("--estiramiento espera un porcentaje entero, por ejemplo --estiramiento=25.")
+            return int(valor)
+    return None
 
 
 def archivos(carpeta):
@@ -228,13 +248,15 @@ def main():
     if estado is None:
         sys.exit("Todavía no hay estado.json. Corré antes monitor/actualizar.py.")
 
-    registro = {} if "--rehacer" in sys.argv else actualizar.leer(REGISTRO, {})
-    if registro.get("parametros") and registro["parametros"] != huella():
+    estiramiento = opcion_estiramiento(sys.argv[1:])
+    path_registro = REGISTRO if estiramiento is None else actualizar.registro_filtrado(estiramiento)
+    registro = {} if "--rehacer" in sys.argv else actualizar.leer(path_registro, {})
+    if registro.get("parametros") and registro["parametros"] != huella(estiramiento):
         sys.exit("El registro se armó con otros parámetros de estrategia:\n  guardado %s\n  ahora    %s\n"
                  "Las operaciones viejas describen otra estrategia. Volvé a los parámetros\n"
                  "anteriores, o rehacé el registro con --rehacer y exports nuevos."
-                 % (registro["parametros"], huella()))
-    registro["parametros"] = huella()
+                 % (registro["parametros"], huella(estiramiento)))
+    registro["parametros"] = huella(estiramiento)
     registro.setdefault("pares", {})
 
     proveedor = candles.get_provider("binance")
@@ -260,6 +282,15 @@ def main():
 
         acum = estadisticas(ops)
         desc = descontado(ops)
+        if estiramiento is not None:
+            # La estrategia filtrada no decide el universo: solo se guarda.
+            print("%-14s %6d %6d %8d %7.2f %8s %8s" % (
+                sym, lote["aporto"], lote["repetidas"], acum["n"], acum["t"],
+                "%.2f" % desc["t"] if desc else "-", desc["n_ef"] if desc else "-"))
+            for momento, antes, ahora in choques:
+                print("       CHOQUE en %s: guardado %+.2f%%, ahora %+.2f%%" % (momento, antes, ahora))
+            actualizar.escribir(path_registro, registro)
+            continue
         fila = estado["pares"].setdefault(sym, {})
         fila["corroborado"] = dict(
             n=acum["n"], total=acum["total"], t=acum["t"],
@@ -279,6 +310,9 @@ def main():
         actualizar.escribir(REGISTRO, registro)
         actualizar.escribir(actualizar.ESTADO, estado)
 
+    if estiramiento is not None:
+        print("\npágina actualizada: %s" % actualizar.render(estado))
+        return
     estado["alertas"] = actualizar.alertas(estado)
     actualizar.escribir(actualizar.ESTADO, estado)
     print("\npágina actualizada: %s" % actualizar.render(estado))

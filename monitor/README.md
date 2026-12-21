@@ -87,6 +87,21 @@ El registro guarda también los parámetros con los que se midió. Si cambiás e
 stop o el trailing, se niega a mezclar: las operaciones viejas describen otra
 estrategia.
 
+### La versión con filtro de estiramiento
+
+Los exports de la estrategia con el filtro de estiramiento al 25% van a un
+registro aparte, `corroboradas_est25.json`:
+
+```bash
+python monitor/corroborar.py --estiramiento=25 "backtest/SL 5.0 - Trailing 3.0 Offset 0.6 - Estiramiento 25"
+```
+
+No tocan el t, los avisos ni `estado.json`, que siguen midiendo la estrategia
+sin filtro. La página los usa para el botón **Filtro 25%**, que arma todo el
+análisis de la cartera (curva, caída, mapa mensual, baldes, tamaño por operación,
+pares que sostienen el resultado y correlaciones) con esas operaciones. El
+porcentaje que lee la página es `ESTIRAMIENTO` en `actualizar.py`.
+
 ### El número que decide: descontado, no cortado
 
 De lo registrado salen dos medidas. El **acumulado** toma todas las operaciones
@@ -154,10 +169,11 @@ ni genera avisos.
 | `corroborar.py` | Mide desde exports de TradingView, en la escala del informe |
 | `validar_senales.py` | Contrasta las señales contra los exports de TradingView |
 | `validar_simulacion.py` | Contrasta las estadísticas punta a punta, a la temporalidad del gráfico |
-| `plantilla.html` | La página "Los pares vigentes": avisos, armador de cartera, los 65 pares y cómo se eligieron. `render()` la llena con `estado.json` y las operaciones de `corroboradas.json` y la deja en `informe/monitor.html` |
+| `plantilla.html` | La página "Los pares vigentes": avisos, armador de cartera, los 65 pares y cómo se eligieron. `render()` la llena con `estado.json` y las operaciones de `corroboradas.json` y `corroboradas_est25.json` y la deja en `informe/monitor.html` |
 | `pares.txt` | El universo monitoreado, un símbolo por línea |
 | `estado.json` | Estadísticas por par, historia mensual, cartera y avisos |
 | `corroboradas.json` | Registro acumulado de operaciones corroboradas, export tras export |
+| `corroboradas_est25.json` | El mismo registro para los exports con filtro de estiramiento al 25% |
 | `operaciones.json` | Las operaciones generadas, para reusar sin recalcular |
 
 Los dos JSON los escribe el script, pero solo uno se versiona. `estado.json` es
