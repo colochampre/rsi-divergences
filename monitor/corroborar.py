@@ -3,10 +3,12 @@
 El simulador de actualizar.py mira los 65 pares todos los meses sin que nadie
 mueva un dedo, pero no puede reproducir el 2,8% de operaciones que nacen del
 recálculo intravela de TradingView, y eso le deja el t más bajo —hasta 0,84 en
-algún par—. Sirve para detectar movimiento, no para decidir.
+algún par—. Sirve para seguir la estrategia mes a mes, no para compararse con el informe.
 
 Un export sí está en la misma escala que el informe. Así que el reparto es: el
-simulador nomina, el export decide.
+simulador corre solo y el export calibra. La página usa los exports hasta la
+fecha del último de cada par y, desde ahí, las operaciones del simulador
+(actualizar.empalmar), así que no hace falta exportar todos los meses.
 
 **Por qué se acumula.** TradingView tiene un límite de velas y su ventana se
 desliza: hoy los exports de 4 horas arrancan en enero de 2022 —26 de los 65

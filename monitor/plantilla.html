@@ -634,7 +634,15 @@ $("facts").innerHTML = [
 ].map(([b, s]) => `<div class="fact"><b>${b}</b><span>${s}</span></div>`).join("");
 $("i-slip").textContent = coma(SLIP, 2) + "%";
 $("i-slip2").textContent = coma(SLIP, 2) + "%";
-$("slip-note").innerHTML = `Todas las operaciones de esta cartera descuentan ${coma(SLIP, 2)}% de deslizamiento por operación, medido en el VPS sobre 3 pares líquidos; en pares chicos puede costar más.`;
+// Después del último export de cada par, las operaciones son del simulador (actualizar.empalmar).
+const fechaCorta = (iso) => iso.split("-").reverse().join("/");
+function pintarNotaSlip() {
+  const emp = Object.values((filtro && FILTRO ? FILTRO.empalme : D.empalme) || {});
+  const n = emp.reduce((a, e) => a + e.n, 0);
+  const desde = emp.map((e) => e.desde).sort()[0];
+  $("slip-note").innerHTML = `Todas las operaciones de esta cartera descuentan ${coma(SLIP, 2)}% de deslizamiento por operación, medido en el VPS sobre 3 pares líquidos; en pares chicos puede costar más.`
+    + (n ? ` Las curvas usan los exports de TradingView hasta su fecha y, desde ahí (el primero, ${fechaCorta(desde)}), <b>${n} operaciones del simulador</b>, que lee algo más bajo que los exports.` : "");
+}
 
 /* --- botones (i) --- */
 document.querySelectorAll(".info").forEach((b) => b.addEventListener("click", () => {
@@ -1236,6 +1244,7 @@ function aviso(pares, completa, juntos, ventanaCorta) {
 function cambio_() { guardar(); pintarSelector(); recalcular(); }
 function recalcular() {
   OPS = filtro && FILTRO ? FILTRO.ops : OPS_SIN;
+  pintarNotaSlip();
   MENSUAL.clear();
   const todos = elegidos();
   const pares = todos.filter((s) => OPS[s] && OPS[s].length > 1);

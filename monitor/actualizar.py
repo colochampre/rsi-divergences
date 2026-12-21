@@ -27,6 +27,7 @@ import datetime
 import io
 import json
 import math
+import re
 import os
 import statistics
 import sys
@@ -120,19 +121,57 @@ def _minutos(iso):
     return int(datetime.datetime.fromisoformat(iso).timestamp() // 60)
 
 
+def _fecha_export(lote):
+    """La fecha en que se bajó un export: la del nombre del archivo o, si no, la medición."""
+    m = re.search(r"(\d{4}-\d{2}-\d{2})\.csv$", lote.get("archivo", ""))
+    return m.group(1) if m else lote.get("medido")
+
+
+def empalmar(registro, simuladas):
+    """Las operaciones del export y, desde la fecha del último export de cada par, las del simulador.
+
+    Así las curvas de la página siguen creciendo con la corrida mensual aunque
+    nadie vuelva a exportar de TradingView. Solo se extienden los pares que
+    tienen export, y solo con operaciones que entran después de esa fecha y de la
+    última entrada del export, para no repetir ninguna. El tramo simulado lee
+    algo más bajo que los exports (le falta cerca del 4% de las entradas).
+
+    Devuelve (ops, empalme): las operaciones por par en minutos y, por par
+    extendido, desde qué día y cuántas operaciones simuladas se agregaron.
+    """
+    ops, empalme = {}, {}
+    for sym, r in _ops_pagina(registro).items():
+        fechas = [f for f in (_fecha_export(l) for l in registro["pares"][sym].get("lotes", [])) if f]
+        extra = []
+        if fechas and simuladas.get(sym):
+            desde = max(fechas)
+            corte = max(_minutos(desde + "T00:00:00+00:00"), max(o[0] for o in r) + 1)
+            extra = sorted([_minutos(o[0]), _minutos(o[1]), o[2]] for o in simuladas[sym]
+                           if _minutos(o[0]) >= corte)
+        if extra:
+            empalme[sym] = dict(desde=desde, n=len(extra))
+        ops[sym] = r + extra
+    return ops, empalme
+
+
 def datos_pagina(estado):
     """El estado más lo que la página necesita para armar la cartera en el navegador.
 
     Las operaciones salen del registro de corroborar.py, en la escala del
-    informe: entrada y salida en minutos desde epoch y el retorno neto. Los
+    informe: entrada y salida en minutos desde epoch y el retorno neto. Después
+    del último export de cada par siguen las del simulador (ver `empalmar`). Los
     umbrales viajan con los datos para que la página no repita ningún número
     que se decide acá.
     """
     datos = dict(estado)
-    datos["ops"] = _ops_pagina(leer(REGISTRO, {}))
-    filtradas = _ops_pagina(leer(registro_filtrado(ESTIRAMIENTO), {}))
+    simuladas = leer(OPERACIONES, {})
+    datos["ops"], empalme = empalmar(leer(REGISTRO, {}),
+                                     {s: v for s, v in simuladas.items() if s != "filtradas"})
+    filtradas, empalme_filtro = empalmar(leer(registro_filtrado(ESTIRAMIENTO), {}),
+                                         simuladas.get("filtradas", {}))
     if filtradas:
-        datos["filtro"] = dict(estiramiento=ESTIRAMIENTO, ops=filtradas)
+        datos["filtro"] = dict(estiramiento=ESTIRAMIENTO, ops=filtradas, empalme=empalme_filtro)
+    datos["empalme"] = empalme
     datos["slippage"] = SLIPPAGE
     datos["umbral"] = dict(umbral=UMBRAL, bajo=MARGEN_BAJO, alto=MARGEN_ALTO,
                            muestra=MUESTRA_MINIMA, persistencia=PERSISTENCIA)
