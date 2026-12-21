@@ -8,7 +8,8 @@ La cartera ya no se arma eligiendo pares por su `t`: las diferencias entre pares
 no se distinguen del azar, y el ranking de 2022-2024 no predice el de 2025 en
 adelante. El destino son todos los pares con el filtro al 25%, 5% de margen por
 operación y sin apalancamiento; mientras las señales las mande TradingView (20
-alertas como máximo), la transición son los 20 pares más líquidos.
+alertas como máximo), la transición son los 20 pares más líquidos que operan
+al menos 0,5 veces por mes con el filtro en los últimos 24 meses.
 
 No hace falta exportar nada de TradingView. Las entradas las genera
 [`senales.py`](senales.py), que es la lógica de divergencia de
@@ -173,6 +174,10 @@ La liquidez de cada par (`estado["pares"][sym]["liquidez"]`) es el volumen medio
 diario en USDT de los últimos 30 días, de las velas diarias públicas de Binance.
 La página la usa para la cartera de transición de 20 pares: no se eligen por
 rendimiento sino por costo, porque el deslizamiento pesa más en los pares chicos.
+Se saltean los pares que casi no operan con el filtro (menos de 0,5 operaciones
+por mes en los últimos 24 meses, como BTC y ETC): una alerta en un par que no
+dispara es un lugar perdido. Ordenar por cantidad de señales no le ganó al azar,
+así que la actividad solo descarta, no ordena.
 
 Un par que deja de operarse (por ejemplo, una baja en Binance) se saca de
 `pares.txt` y de `pool`. Su historia queda en `estado.json`, pero ya no se mide.

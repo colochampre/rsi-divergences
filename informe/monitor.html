@@ -599,16 +599,26 @@ const FILT_OPS = FILTRO ? FILTRO.ops : {};
 const CON_FILTRO = SIMBOLOS.filter((s) => EXP[s] && FILT_OPS[s] && FILT_OPS[s].length > 1);
 // Destino: todos los pares con operaciones filtradas (sin filtro cargado, todos los que tienen export).
 const DESTINO = (FILTRO ? CON_FILTRO : CON_EXPORT).slice();
-// Transición: los 20 más líquidos mientras TradingView mande las señales (20 alertas activas).
-const N_TRANSICION = 20;
+// Transición: los 20 más líquidos mientras TradingView mande las señales (20 alertas activas),
+// salteando los que casi no operan con el filtro: un par que dispara 0,3 veces por mes (BTC, ETC)
+// ocupa una alerta en vano. La actividad se mide en los últimos 24 meses de operaciones filtradas.
+const N_TRANSICION = 20, ACTIVIDAD_MIN = 0.5, VENTANA_MESES = 24, MES_MIN = 43800;
 const LIQ = (s) => D.pares[s].liquidez;
 const HAY_LIQUIDEZ = DESTINO.some((s) => tiene(LIQ(s)));
+const FIN_OPS = Object.values(FILT_OPS).reduce((m, ops) => ops.reduce((a, o) => Math.max(a, o[0]), m), 0);
+const actividad = (s) => {
+  const [y, m] = (D.pares[s].desde || "2000-01").split("-").map(Number);
+  const desde = Math.max(FIN_OPS - VENTANA_MESES * MES_MIN, Date.UTC(y, m - 1, 1) / 60000);
+  const n = (FILT_OPS[s] || []).filter((o) => o[0] >= desde).length;
+  return n / Math.max(3, (FIN_OPS - desde) / MES_MIN);
+};
+const ACTIVO = (s) => !FILTRO || actividad(s) >= ACTIVIDAD_MIN;
 const TRANSICION = HAY_LIQUIDEZ
-  ? DESTINO.filter((s) => tiene(LIQ(s))).sort((a, b) => LIQ(b) - LIQ(a)).slice(0, N_TRANSICION) : [];
+  ? DESTINO.filter((s) => tiene(LIQ(s)) && ACTIVO(s)).sort((a, b) => LIQ(b) - LIQ(a)).slice(0, N_TRANSICION) : [];
 $("lede").innerHTML = `Una estrategia de divergencias de RSI en 4 horas, probada en ${EXPORTS_ORIGINALES} pares. `
   + `El destino es operar <b>${DESTINO.length} pares</b> con el filtro de estiramiento, 5% de margen por operación y sin apalancamiento. `
   + (HAY_LIQUIDEZ
-    ? `Mientras TradingView mande las señales, la transición es una cartera de los <b>${TRANSICION.length} pares más líquidos</b>, que es lo que permiten las alertas; `
+    ? `Mientras TradingView mande las señales, la transición es una cartera de los <b>${TRANSICION.length} pares más líquidos</b> que operan seguido con el filtro, que es lo que permiten las alertas; `
     : "Mientras TradingView mande las señales, la cartera tiene que caber en las alertas activas; ")
   + "cuando las señales las genere el VPS, la cartera puede crecer al destino.";
 const medidos = CON_EXPORT.map((s) => EXP[s].medido).filter(Boolean).sort();
@@ -804,7 +814,7 @@ const ELEGIBLES = CON_EXPORT.slice().sort((a, b) => HAY_LIQUIDEZ ? liq(b) - liq(
 // Cada cartera rápida: id, texto, pares, y si prende el filtro.
 const PRESETS = [
   ["destino", "Destino: todos", ELEGIBLES.filter((s) => DESTINO.includes(s)), !!FILTRO],
-  ...(TRANSICION.length ? [["transicion", `Transición: ${TRANSICION.length} más líquidos`, ELEGIBLES.filter((s) => TRANSICION.includes(s)), !!FILTRO]] : []),
+  ...(TRANSICION.length ? [["transicion", `Transición: ${TRANSICION.length} líquidos activos`, ELEGIBLES.filter((s) => TRANSICION.includes(s)), !!FILTRO]] : []),
   ["vivo", "En vivo hoy", ELEGIBLES.filter((s) => pool.has(s)), null],
   ["ninguno", "Ninguno", [], null]
 ];
@@ -1332,7 +1342,9 @@ recalcular();
     [SIMBOLOS.length, "en Binance", `${PALABRA[DE_BYBIT]} eran de Bybit: evaluados aparte, ninguno llega a t = 2.`.replace(/^./, (c) => c.toUpperCase())],
     [CON_EXPORT.length, "a 5 minutos", "Medidos con su export y velas reales de 5 minutos."],
     [DESTINO.length, "destino", FILTRO ? `Todos los pares con operaciones con el filtro de ${FILTRO.estiramiento}%.` : "Todos los pares con export."],
-    [HAY_LIQUIDEZ ? TRANSICION.length : "—", "transición", `Los más líquidos, hasta las ${N_TRANSICION} alertas de TradingView.`],
+    [HAY_LIQUIDEZ ? TRANSICION.length : "—", "transición", FILTRO
+      ? `Los más líquidos con al menos ${coma(ACTIVIDAD_MIN, 1)} operaciones por mes con el filtro, hasta las ${N_TRANSICION} alertas de TradingView.`
+      : `Los más líquidos, hasta las ${N_TRANSICION} alertas de TradingView.`],
     [pool.size, "en vivo hoy", "Lo que opera hoy; se cambia a mano."]
   ];
   $("funnel").innerHTML = pasos.map(([b, w, y], i) =>
@@ -1342,7 +1354,7 @@ recalcular();
   $("ruido").innerHTML = `<div class="eyebrow">Por qué no se elige por t</div><p>Entre ${CON_EXPORT.length} pares sin ninguna ventaja, `
     + `un corte en t &gt; 2 dejaría pasar alrededor de <b>${coma(esperado, 1)}</b> por puro azar. Lo pasan ${conT.length}, así que algunos `
     + "pueden ser ruido, y estos datos no dicen cuáles. Además, elegir por t en 2022-2024 y medir desde 2025 da una correlación de rangos cercana a cero: "
-    + "el t ordena lo que ya pasó, no lo que viene. Por eso la cartera no elige: toma todos los pares con el filtro y limita la cantidad solo por liquidez.</p>";
+    + "el t ordena lo que ya pasó, no lo que viene. Por eso la cartera no elige: toma todos los pares con el filtro y, para la transición, limita la cantidad por liquidez, salteando los que casi no operan.</p>";
   const limites = [
     ["5 minutos no es la realidad", "Cada resolución más fina es más pesimista: de 30 a 5 minutos se perdió entre 10% y 39% del total según el par, y nada indica que la caída termine ahí."],
     ["Deslizamiento medido en pocos pares", `Se descuenta ${coma(SLIP, 2)}% por operación, medido en el VPS sobre 3 pares líquidos. En pares chicos puede costar más, y ahí el resultado sería peor.`],
