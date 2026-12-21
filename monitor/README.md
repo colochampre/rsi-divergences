@@ -28,7 +28,7 @@ clonado al lado de este repo, o `BME_PATH` apuntando a él.
 
 ---
 
-## Lo primero: uno nomina, el otro decide
+## Lo primero: el simulador corre solo, el export calibra
 
 El simulador mira los 65 pares todos los meses sin que nadie mueva un dedo, pero
 sus números **no son intercambiables** con los del informe, que salen de los
@@ -54,15 +54,16 @@ Un termómetro que lee medio grado bajo sirve perfectamente para detectar fiebre
 siempre que no compares sus lecturas con las de otro termómetro. De ahí sale el
 reparto de tareas:
 
-- **El simulador nomina.** Corre solo, cubre los 65 y avisa cuándo un par se
-  movió lo suficiente como para mirarlo en serio. Sus lecturas se comparan
-  siempre entre sí, mes contra mes.
-- **El export decide.** Exportás ese par de TradingView, lo pasás por
-  [`corroborar.py`](corroborar.py) y ahí sí el número está en la escala del
-  informe. Recién entonces el monitor dice sacar o sumar.
-
-Por eso los avisos vienen en dos clases, y la página muestra las dos columnas
-por separado sin compararlas nunca dentro de un mismo aviso.
+- **El simulador corre todos los meses.** Cubre los 65 pares sin que nadie
+  exporte nada y alimenta el control de salud, que lo compara contra un
+  esperado medido en su misma escala, nunca contra los exports.
+- **El export calibra.** [`corroborar.py`](corroborar.py) mide los exports de
+  TradingView, que están en la escala del informe. Las curvas de la página usan
+  los exports hasta la fecha del último de cada par y, desde ahí, las
+  operaciones del simulador (`actualizar.empalmar`); la página dice cuántas son
+  simuladas. No hace falta exportar todos los meses: alcanza con hacerlo de vez
+  en cuando, por ejemplo una vez por año, para que el tramo simulado no crezca
+  demasiado y para comprobar que el simulador sigue reproduciendo a TradingView.
 
 ```bash
 python monitor/corroborar.py        # mide los CSV de backtest/corroboracion/
