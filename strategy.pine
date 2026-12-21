@@ -232,6 +232,20 @@ if bearDiv
 if bullDiv
     label.new(bar_index - 1, rsi[1] - 1, "", color = color.green, textcolor = color.white, style = label.style_label_up, yloc = yloc.price, size = size.small)
 
+// Filtro de estiramiento sobre el precio: la media y las bandas a ±stretchPerc %.
+// Los largos sólo entran con el cierre debajo de la banda inferior y los cortos
+// sólo arriba de la superior; esa zona se sombrea. Visible con el filtro activo.
+showStretch  = input.bool(true, "Show stretch bands", group = "PLOTS")
+stretchOn    = useStretch and showStretch
+stretchSma   = ta.sma(close, stretchLen)
+stretchUpper = stretchSma * (1 + stretchPerc / 100)
+stretchLower = stretchSma * (1 - stretchPerc / 100)
+plot(stretchOn ? stretchSma : na, title = "Stretch SMA", color = color.new(color.gray, 30), linewidth = 1, force_overlay = true)
+upperPlot = plot(stretchOn ? stretchUpper : na, title = "Stretch upper (shorts above)", color = color.new(color.red, 40),   linewidth = 1, force_overlay = true)
+lowerPlot = plot(stretchOn ? stretchLower : na, title = "Stretch lower (longs below)",  color = color.new(color.green, 40), linewidth = 1, force_overlay = true)
+fill(pricePlot, upperPlot, color = stretchOn and close > stretchUpper ? color.new(color.red, 85)   : na, title = "Short zone")
+fill(pricePlot, lowerPlot, color = stretchOn and close < stretchLower ? color.new(color.green, 85) : na, title = "Long zone")
+
 // ============================================================================
 // ALERTS
 // ============================================================================
