@@ -324,7 +324,7 @@ footer{border-top:1px solid var(--rule);padding-top:1.125rem;color:var(--ink-3);
         </div>
       </div>
       <div class="explica" id="i-margen" hidden style="margin-bottom:1rem">
-        <p>Más margen por operación significa menos posiciones simultáneas y más señales perdidas, y suele rendir más: el capital se concentra donde hay señal. Con muchos pares, el rendimiento ajustado por caída (MAR) casi no cambia entre 3% y 12,5% de margen, pero arriba de 7,5% empiezan a perderse señales. Un margen marcado como <b>borde</b> divide el capital en partes exactas que llegan a llenarse; ahí el resultado depende de cómo se cuente el margen y no de la estrategia.</p>
+        <p>Más margen por operación significa menos posiciones simultáneas y, cuando se llenan, más señales perdidas. Mientras no se pierdan señales, ganancia y caída crecen juntas; cuando se pierden, la caída sigue creciendo y la ganancia no, porque las señales llegan en tandas. Con muchos pares, el rendimiento ajustado por caída (MAR) casi no cambia entre 3% y 12,5% de margen, pero arriba de 7,5% empiezan a perderse señales. Un margen marcado como <b>borde</b> divide el capital en partes exactas que llegan a llenarse; ahí el resultado depende de cómo se cuente el margen y no de la estrategia.</p>
       </div>
       <div class="scroller"><table id="tbl-sizing"></table></div>
     </div>
@@ -390,7 +390,7 @@ footer{border-top:1px solid var(--rule);padding-top:1.125rem;color:var(--ink-3);
         <h3>El filtro de estiramiento</h3>
         <p>Solo toma las señales con el precio a más de 25% de su media de 300 velas, en contra de la señal. Neto de deslizamiento, deja +0,47% por operación en 2022-2024 y +0,43% desde 2025, contra +0,15% y +0,25% sin filtro. El umbral de 25% se eligió mirando todos los datos, pero se sostuvo en los dos períodos.</p>
         <h3>Cuántos pares y qué margen</h3>
-        <p>Más pares mejoran el rendimiento ajustado por caída (MAR), y como elegirlos por desempeño no funciona, el destino es operar todos los que tienen operaciones con el filtro. Mientras TradingView mande las señales, las alertas permiten 20 pares: la transición toma los 20 más líquidos, un criterio que no depende del desempeño pasado. Cuando el VPS genere las señales, el límite desaparece. El margen casi no mueve el MAR entre 3% y 12,5%; con todos los pares, arriba de 7,5% se pierden señales (entre 8% y 13%) y con 5% se pierde entre 0% y 3%. El apalancamiento escala por igual ganancia y caída. Con 5% y sin apalancamiento, el rendimiento anual fue 12% en 2022-2024, 14% desde 2025 y 22% desde julio de 2025, con caída máxima de 9%, 13% y 15%.</p>
+        <p>Más pares mejoran el rendimiento ajustado por caída (MAR), y como elegirlos por desempeño no funciona, el destino es operar todos los que tienen operaciones con el filtro. Mientras TradingView mande las señales, las alertas permiten 20 pares: la transición toma los 20 más líquidos, salteando los que casi no operan con el filtro, un criterio que no depende del desempeño pasado. Con 20 pares nunca hubo más de 10 posiciones abiertas, así que la transición va al 10% de margen sin perder señales: desde 2025, 14,5% anual con caída máxima de 10,9% (MAR 1,32, el mismo que al 5%); arriba de 12,5% empieza a perder señales y el MAR baja. Cuando el VPS genere las señales, el límite desaparece. El margen casi no mueve el MAR entre 3% y 12,5%; con todos los pares, arriba de 7,5% se pierden señales (entre 8% y 13%) y con 5% se pierde entre 0% y 3%. El apalancamiento escala por igual ganancia y caída. Con 5% y sin apalancamiento, el rendimiento anual fue 12% en 2022-2024, 14% desde 2025 y 22% desde julio de 2025, con caída máxima de 9%, 13% y 15%.</p>
         <h3>Cómo se midió</h3>
         <p>TradingView no sabe en qué orden recorrió el precio cada vela de 4 horas, y el trailing se mueve dentro de cada vela que atraviesa la operación. Las <span id="i-nops">—</span> operaciones de los exports se volvieron a recorrer contra velas reales de Binance a 5 minutos, con el funding histórico de cada posición. Antes se verificó que cada replay reprodujera su export: los 65 pares superaron el 98% de coincidencia, salvo BTC con 91%. Todas las simulaciones de cartera descuentan <span id="i-slip2">0,08%</span> de deslizamiento por operación, medido en el VPS.</p>
         <h3>Por qué no alcanza el Strategy Tester</h3>
@@ -618,7 +618,7 @@ const TRANSICION = HAY_LIQUIDEZ
 $("lede").innerHTML = `Una estrategia de divergencias de RSI en 4 horas, probada en ${EXPORTS_ORIGINALES} pares. `
   + `El destino es operar <b>${DESTINO.length} pares</b> con el filtro de estiramiento, 5% de margen por operación y sin apalancamiento. `
   + (HAY_LIQUIDEZ
-    ? `Mientras TradingView mande las señales, la transición es una cartera de los <b>${TRANSICION.length} pares más líquidos</b> que operan seguido con el filtro, que es lo que permiten las alertas; `
+    ? `Mientras TradingView mande las señales, la transición es una cartera de los <b>${TRANSICION.length} pares más líquidos</b> que operan seguido con el filtro, al 10% de margen, que es lo que permiten las alertas; `
     : "Mientras TradingView mande las señales, la cartera tiene que caber en las alertas activas; ")
   + "cuando las señales las genere el VPS, la cartera puede crecer al destino.";
 const medidos = CON_EXPORT.map((s) => EXP[s].medido).filter(Boolean).sort();
@@ -811,12 +811,14 @@ const grupo = (s) => !tiene(EXP[s].t) || EXP[s].t < U.umbral ? "sin" : EXP[s].do
 // Los pares se ordenan por liquidez si la hay, y si no por nombre: el t no ordena la cartera.
 const liq = (s) => tiene(LIQ(s)) ? LIQ(s) : -1;
 const ELEGIBLES = CON_EXPORT.slice().sort((a, b) => HAY_LIQUIDEZ ? liq(b) - liq(a) || a.localeCompare(b) : a.localeCompare(b));
-// Cada cartera rápida: id, texto, pares, y si prende el filtro.
+// Cada cartera rápida: id, texto, pares, si prende el filtro y el margen que pone (null deja el actual).
+// La transición va al 10%: con 20 pares nunca hubo más de 10 posiciones abiertas, así que no pierde
+// señales y el MAR es el mismo que al 5%; el destino vuelve al 5%, porque con 64 pares el 10% sí pierde.
 const PRESETS = [
-  ["destino", "Destino: todos", ELEGIBLES.filter((s) => DESTINO.includes(s)), !!FILTRO],
-  ...(TRANSICION.length ? [["transicion", `Transición: ${TRANSICION.length} líquidos activos`, ELEGIBLES.filter((s) => TRANSICION.includes(s)), !!FILTRO]] : []),
-  ["vivo", "En vivo hoy", ELEGIBLES.filter((s) => pool.has(s)), null],
-  ["ninguno", "Ninguno", [], null]
+  ["destino", "Destino: todos", ELEGIBLES.filter((s) => DESTINO.includes(s)), !!FILTRO, 5],
+  ...(TRANSICION.length ? [["transicion", `Transición: ${TRANSICION.length} líquidos activos`, ELEGIBLES.filter((s) => TRANSICION.includes(s)), !!FILTRO, 10]] : []),
+  ["vivo", "En vivo hoy", ELEGIBLES.filter((s) => pool.has(s)), null, null],
+  ["ninguno", "Ninguno", [], null, null]
 ];
 // Claves nuevas: las elecciones guardadas antes (30% de margen, 3 pares) no pisan el nuevo punto de partida.
 const CLAVE = "vigentes2.seleccion";
@@ -858,6 +860,7 @@ function pintarSelector() {
     const p = PRESETS.find((q) => q[0] === b.dataset.preset);
     seleccion = new Set(p[2]);
     if (p[3] !== null) filtro = p[3];
+    if (p[4] !== null) { margen = p[4]; pintarControles(); }
     cambio_();
   }));
   $("chips").querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
